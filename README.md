@@ -3,18 +3,30 @@
 [![CI](https://github.com/master-wayne7/fintech_charts/actions/workflows/ci.yml/badge.svg)](https://github.com/master-wayne7/fintech_charts/actions/workflows/ci.yml)
 [![Live Demo](https://img.shields.io/badge/demo-GitHub%20Pages-00C087)](https://master-wayne7.github.io/fintech_charts/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+![Platforms](https://img.shields.io/badge/platform-android%20%7C%20ios%20%7C%20web%20%7C%20macos%20%7C%20linux%20%7C%20windows-lightgrey)
 
 A pure-Flutter, `RenderObject`-driven financial charting, technical analysis, drawing, and trade-execution engine built for 60/120fps interactivity with **zero external runtime dependencies** and **zero `material.dart` coupling** (`package:flutter/widgets.dart` only).
 
 Whether you are building a mobile trading app, a multi-monitor desktop terminal, or a crypto/equity WebSocket viewer, `fintech_charts` gives you full control over **data ingestion**, **theme tokens**, **overlay placements**, **interaction flags**, and **custom widgets**.
 
-## Live Example
+## Live Demo & Screenshots
 
-Try the interactive Flutter Web studio (500 Hz tick simulator, all 37 drawing tools, 25 indicators, Option Chain, Bar Replay, VPVR, and scripting): **[Live Demo on GitHub Pages](https://master-wayne7.github.io/fintech_charts/)**
+Try the interactive Flutter Web studio live (500 Hz tick simulator, all 37 drawing tools, 25 indicators, Option Chain, Bar Replay, VPVR, and scripting): **[https://master-wayne7.github.io/fintech_charts/](https://master-wayne7.github.io/fintech_charts/)**
+
+| Desktop Trading Terminal & Option Chain | Drawings (Fib + Trendline) & Multi-Pane RSI under 500 Hz Stream |
+| :---: | :---: |
+| ![Desktop Trading Terminal](https://raw.githubusercontent.com/master-wayne7/fintech_charts/refs/heads/main/assets/screenshots/desktop_terminal.png) | ![Drawings & Multi-Pane Indicators](https://raw.githubusercontent.com/master-wayne7/fintech_charts/refs/heads/main/assets/screenshots/drawing_tools_and_indicators.png) |
+
+<p align="center">
+  <strong>Dedicated Mobile Portrait Layout</strong><br>
+  <img src="https://raw.githubusercontent.com/master-wayne7/fintech_charts/refs/heads/main/assets/screenshots/mobile_terminal.png" alt="Mobile Portrait Terminal" width="320" />
+</p>
 
 ---
 
 ## Table of Contents
+
+- [Live Demo & Screenshots](#live-demo--screenshots)
 
 - [Why `fintech_charts`?](#why-fintech_charts)
 - [Installation](#installation)

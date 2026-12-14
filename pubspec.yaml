@@ -37,4 +37,12 @@ platforms:
   web:
   windows:
 
+screenshots:
+  - description: "Desktop candlestick terminal with EMA, trade overlays, and Option Chain"
+    path: assets/screenshots/desktop_terminal.png
+  - description: "Fibonacci retracement, Bollinger Bands, RSI sub-pane, and live 500 Hz ticks"
+    path: assets/screenshots/drawing_tools_and_indicators.png
+  - description: "Dedicated mobile portrait terminal layout with quick controls and live snapshot"
+    path: assets/screenshots/mobile_terminal.png
+
 flutter:
