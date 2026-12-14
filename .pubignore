@@ -2,6 +2,7 @@ HANDOFF.md
 fintech_charts.iml
 .metadata
 .idea/
+.github/
 build/
 example/.idea/
 example/.dart_tool/
