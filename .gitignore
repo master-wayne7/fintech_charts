@@ -29,3 +29,7 @@ migrate_working_dir/
 .flutter-plugins-dependencies
 /build/
 /coverage/
+
+# Local planning / internal docs (not pushed to GitHub or pub.dev)
+ARCHITECTURE.md
+HANDOFF.md

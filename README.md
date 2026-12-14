@@ -611,7 +611,6 @@ final offscreenPng = await ChartSnapshotExporter.renderOffscreenPng(
 
 ## Documentation & License
 
-- [ARCHITECTURE.md](ARCHITECTURE.md) — Render pipeline, coordinate invariants, and internal module layout.
 - [CHANGELOG.md](CHANGELOG.md) — Release history.
 - [Example App](example/lib/main.dart) — Full interactive showcase app (`1-Pane`/`2-Split`/`4-Grid`, live `10/100/500 Hz` streaming, all 37 tools, 25 indicators, VPVR, Bar Replay, Compare, Scripting).
 - Licensed under the **MIT License** ([LICENSE](LICENSE)).
