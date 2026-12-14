@@ -1,0 +1,27 @@
+name: fintech_charts
+description: High-performance, pure-Flutter financial charting and technical drawing engine with pixel-aligned RenderObject rendering, session-aware coordinates, drawing tools, and indicators.
+version: 1.0.0
+repository: https://github.com/master-wayne7/fintech_charts
+issue_tracker: https://github.com/master-wayne7/fintech_charts/issues
+
+topics:
+  - charts
+  - trading
+  - candlestick
+  - finance
+  - technical-analysis
+
+environment:
+  sdk: ^3.14.0
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:

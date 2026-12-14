@@ -1,0 +1,18 @@
+name: fintech_charts_example
+description: Interactive Web & Desktop showcase for fintech_charts with high-frequency tick stress, split-screen & Option Chain hover, 37 drawings, indicators, trading overlays, PNG snapshot, and Pine-style DSL backtesting.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  fintech_charts:
+    path: ../
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter

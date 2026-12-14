@@ -1,0 +1,8 @@
+HANDOFF.md
+fintech_charts.iml
+.metadata
+.idea/
+build/
+example/.idea/
+example/.dart_tool/
+example/build/
