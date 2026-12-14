@@ -136,10 +136,7 @@ class ChartDrawController extends ChangeNotifier with FrameSafeNotifier {
   }
 
   /// Updates an existing drawing by ID.
-  void updateDrawing(
-    ChartDrawingData updated, {
-    bool recordHistory = true,
-  }) {
+  void updateDrawing(ChartDrawingData updated, {bool recordHistory = true}) {
     final idx = _drawings.indexWhere((d) => d.id == updated.id);
     if (idx < 0) return;
     if (_drawings[idx] == updated) return;

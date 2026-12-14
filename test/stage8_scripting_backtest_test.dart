@@ -27,16 +27,22 @@ void main() {
       expect(
         () => ScriptParser.parseSource('a = 10\nb = sma(close, '),
         throwsA(
-          isA<ScriptCompileException>()
-              .having((ScriptCompileException e) => e.line, 'line', 2),
+          isA<ScriptCompileException>().having(
+            (ScriptCompileException e) => e.line,
+            'line',
+            2,
+          ),
         ),
       );
 
       expect(
         () => ScriptParser.parseSource('c = #123'),
         throwsA(
-          isA<ScriptCompileException>()
-              .having((ScriptCompileException e) => e.line, 'line', 1),
+          isA<ScriptCompileException>().having(
+            (ScriptCompileException e) => e.line,
+            'line',
+            1,
+          ),
         ),
       );
     });
@@ -71,8 +77,7 @@ hline(150, title='Ref', color=color.gray)
   });
 
   group('ScriptEngine TA & Strategy Backtesting', () {
-    test('evaluates EMA crossover strategy into trades, executions, and equity metrics',
-        () {
+    test('evaluates EMA crossover strategy into trades, executions, and equity metrics', () {
       final candles = _makeWaveCandles(count: 90);
       final result = ScriptEngine.run(
         source: ScriptController.presets.first.source,
@@ -225,10 +230,15 @@ if bar_index == 0 {
         await tester.tap(find.byKey(const ValueKey<String>('script_run_btn')));
         await tester.pump();
 
-        expect(find.byKey(const ValueKey<String>('script_compile_error')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey<String>('script_compile_error')),
+          findsOneWidget,
+        );
 
         // 4. Tap Clear -> clears outputs, errors, and backtest report card
-        await tester.tap(find.byKey(const ValueKey<String>('script_clear_btn')));
+        await tester.tap(
+          find.byKey(const ValueKey<String>('script_clear_btn')),
+        );
         await tester.pump();
 
         expect(indCtrl.overlayOutputs, isEmpty);

@@ -23,16 +23,10 @@ List<Candle> _sampleCandles(int count) {
 void main() {
   group('IndicatorCalculator Math', () {
     test('SMA, EMA, Bollinger, MACD, and RSI produce exact values', () {
-      final smaOut = IndicatorCalculator.sma(
-        <double>[10, 20, 30, 40, 50],
-        3,
-      );
+      final smaOut = IndicatorCalculator.sma(<double>[10, 20, 30, 40, 50], 3);
       expect(smaOut, <double?>[null, null, 20.0, 30.0, 40.0]);
 
-      final emaOut = IndicatorCalculator.ema(
-        <double>[10, 20, 30, 40, 50],
-        3,
-      );
+      final emaOut = IndicatorCalculator.ema(<double>[10, 20, 30, 40, 50], 3);
       // Seed SMA(10,20,30)=20; k=0.5 -> 40*0.5+20*0.5=30 -> 50*0.5+30*0.5=40
       expect(emaOut, <double?>[null, null, 20.0, 30.0, 40.0]);
 
@@ -67,36 +61,44 @@ void main() {
       expect(hist, closeTo(macdLine - signal, 1e-9));
     });
 
-    test('computes all 25 IndicatorTypes cleanly on normal and empty series', () {
-      final candles = _sampleCandles(80);
-      for (final type in IndicatorType.values) {
-        final cfg = IndicatorInstanceConfig.defaults(type, id: 't_${type.name}');
-        final out = IndicatorCalculator.compute(
-          config: cfg,
-          candles: candles,
-        );
-        expect(out.type, type);
-        for (final s in out.series) {
-          for (final v in s.values) {
-            if (v != null) {
-              expect(v.isFinite, isTrue, reason: 'Non-finite value in $type');
+    test(
+      'computes all 25 IndicatorTypes cleanly on normal and empty series',
+      () {
+        final candles = _sampleCandles(80);
+        for (final type in IndicatorType.values) {
+          final cfg = IndicatorInstanceConfig.defaults(
+            type,
+            id: 't_${type.name}',
+          );
+          final out = IndicatorCalculator.compute(
+            config: cfg,
+            candles: candles,
+          );
+          expect(out.type, type);
+          for (final s in out.series) {
+            for (final v in s.values) {
+              if (v != null) {
+                expect(v.isFinite, isTrue, reason: 'Non-finite value in $type');
+              }
             }
           }
-        }
 
-        // Empty candle list must never throw.
-        final emptyOut = IndicatorCalculator.compute(
-          config: cfg,
-          candles: const <Candle>[],
-        );
-        expect(emptyOut.type, type);
-      }
-    });
+          // Empty candle list must never throw.
+          final emptyOut = IndicatorCalculator.compute(
+            config: cfg,
+            candles: const <Candle>[],
+          );
+          expect(emptyOut.type, type);
+        }
+      },
+    );
   });
 
   group('IndicatorController', () {
     test('caches outputs across pan/zoom, recomputes on live tick, and serializes JSON', () {
-      final chartCtrl = CandleChartController(initialCandles: _sampleCandles(60));
+      final chartCtrl = CandleChartController(
+        initialCandles: _sampleCandles(60),
+      );
       final indCtrl = IndicatorController(chartController: chartCtrl);
 
       final rsiCfg = indCtrl.addIndicator(IndicatorType.rsi);
@@ -119,10 +121,7 @@ void main() {
           volume: 5000,
         ),
       );
-      expect(
-        indCtrl.outputFor(rsiCfg.id)!.series.first.values.length,
-        61,
-      );
+      expect(indCtrl.outputFor(rsiCfg.id)!.series.first.values.length, 61);
 
       // Resize clamping
       indCtrl.resizeSubChart(rsiCfg.id, 500);
@@ -144,9 +143,12 @@ void main() {
   });
 
   group('FintechMultiPaneChart, Resizer & Indicator Panels', () {
-    testWidgets('renders overlays + resizable sub-charts and syncs crosshair',
-        (WidgetTester tester) async {
-      final chartCtrl = CandleChartController(initialCandles: _sampleCandles(80));
+    testWidgets('renders overlays + resizable sub-charts and syncs crosshair', (
+      WidgetTester tester,
+    ) async {
+      final chartCtrl = CandleChartController(
+        initialCandles: _sampleCandles(80),
+      );
       final indCtrl = IndicatorController(chartController: chartCtrl);
       final syncCtrl = CrosshairSyncController();
 
@@ -203,59 +205,69 @@ void main() {
       chartCtrl.dispose();
     });
 
-    testWidgets('IndicatorSelectorPanel filters/adds and ActiveIndicatorsPanel edits/removes',
-        (WidgetTester tester) async {
-      final chartCtrl = CandleChartController(initialCandles: _sampleCandles(40));
-      final indCtrl = IndicatorController(chartController: chartCtrl);
+    testWidgets(
+      'IndicatorSelectorPanel filters/adds and ActiveIndicatorsPanel edits/removes',
+      (WidgetTester tester) async {
+        final chartCtrl = CandleChartController(
+          initialCandles: _sampleCandles(40),
+        );
+        final indCtrl = IndicatorController(chartController: chartCtrl);
 
-      await tester.pumpWidget(
-        Directionality(
-          textDirection: TextDirection.ltr,
-          child: Center(
-            child: SizedBox(
-              width: 340,
-              height: 460,
-              child: Column(
-                children: <Widget>[
-                  ActiveIndicatorsPanel(indicatorController: indCtrl),
-                  Expanded(
-                    child: IndicatorSelectorPanel(indicatorController: indCtrl),
-                  ),
-                ],
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Center(
+              child: SizedBox(
+                width: 340,
+                height: 460,
+                child: Column(
+                  children: <Widget>[
+                    ActiveIndicatorsPanel(indicatorController: indCtrl),
+                    Expanded(
+                      child: IndicatorSelectorPanel(
+                        indicatorController: indCtrl,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      // Filter to Oscillators and add RSI.
-      await tester.tap(find.byKey(const ValueKey<String>('ind_cat_oscillator')));
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey<String>('add_ind_rsi')));
-      await tester.pump();
+        // Filter to Oscillators and add RSI.
+        await tester.tap(
+          find.byKey(const ValueKey<String>('ind_cat_oscillator')),
+        );
+        await tester.pump();
+        await tester.tap(find.byKey(const ValueKey<String>('add_ind_rsi')));
+        await tester.pump();
 
-      expect(indCtrl.configs.length, 1);
-      final id = indCtrl.configs.first.id;
-      expect(find.text('RSI (14)'), findsOneWidget);
+        expect(indCtrl.configs.length, 1);
+        final id = indCtrl.configs.first.id;
+        expect(find.text('RSI (14)'), findsOneWidget);
 
-      // Increment period from 14 -> 15.
-      await tester.tap(find.byKey(ValueKey<String>('inc_period_$id')));
-      await tester.pump();
-      expect(find.text('RSI (15)'), findsOneWidget);
+        // Increment period from 14 -> 15.
+        await tester.tap(find.byKey(ValueKey<String>('inc_period_$id')));
+        await tester.pump();
+        expect(find.text('RSI (15)'), findsOneWidget);
 
-      // Remove indicator.
-      await tester.tap(find.byKey(ValueKey<String>('remove_ind_$id')));
-      await tester.pump();
-      expect(indCtrl.configs, isEmpty);
+        // Remove indicator.
+        await tester.tap(find.byKey(ValueKey<String>('remove_ind_$id')));
+        await tester.pump();
+        expect(indCtrl.configs, isEmpty);
 
-      indCtrl.dispose();
-      chartCtrl.dispose();
-    });
+        indCtrl.dispose();
+        chartCtrl.dispose();
+      },
+    );
 
     testWidgets(
       'IndicatorLegendOverlay and SubChartIndicatorPane reveal hover controls to hide, reorder, and remove',
       (WidgetTester tester) async {
-        final chartCtrl = CandleChartController(initialCandles: _sampleCandles(70));
+        final chartCtrl = CandleChartController(
+          initialCandles: _sampleCandles(70),
+        );
         final indCtrl = IndicatorController(chartController: chartCtrl);
         final ema = indCtrl.addIndicator(IndicatorType.ema);
         final sma = indCtrl.addIndicator(IndicatorType.sma);
@@ -286,16 +298,27 @@ void main() {
         addTearDown(mouse.removePointer);
         await tester.pump();
 
-        expect(find.byKey(ValueKey<String>('legend_hide_${ema.id}')), findsOneWidget);
-        expect(find.byKey(ValueKey<String>('legend_front_${ema.id}')), findsOneWidget);
+        expect(
+          find.byKey(ValueKey<String>('legend_hide_${ema.id}')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(ValueKey<String>('legend_front_${ema.id}')),
+          findsOneWidget,
+        );
 
         // Toggle visibility on EMA
         await tester.tap(find.byKey(ValueKey<String>('legend_hide_${ema.id}')));
         await tester.pump();
-        expect(indCtrl.configs.firstWhere((c) => c.id == ema.id).visible, isFalse);
+        expect(
+          indCtrl.configs.firstWhere((c) => c.id == ema.id).visible,
+          isFalse,
+        );
 
         // Bring EMA forward above SMA
-        await tester.tap(find.byKey(ValueKey<String>('legend_front_${ema.id}')));
+        await tester.tap(
+          find.byKey(ValueKey<String>('legend_front_${ema.id}')),
+        );
         await tester.pump();
         expect(indCtrl.overlayConfigs.last.id, ema.id);
 
@@ -303,7 +326,9 @@ void main() {
         final smaPill = find.byKey(ValueKey<String>('legend_pill_${sma.id}'));
         await mouse.moveTo(tester.getCenter(smaPill));
         await tester.pump();
-        await tester.tap(find.byKey(ValueKey<String>('legend_remove_${sma.id}')));
+        await tester.tap(
+          find.byKey(ValueKey<String>('legend_remove_${sma.id}')),
+        );
         await tester.pump();
         expect(indCtrl.overlayConfigs.length, 1);
 
@@ -312,7 +337,10 @@ void main() {
         await mouse.moveTo(tester.getCenter(topSubPane));
         await tester.pump();
 
-        expect(find.byKey(ValueKey<String>('sub_down_${atr.id}')), findsOneWidget);
+        expect(
+          find.byKey(ValueKey<String>('sub_down_${atr.id}')),
+          findsOneWidget,
+        );
         await tester.tap(find.byKey(ValueKey<String>('sub_down_${atr.id}')));
         await tester.pump();
 

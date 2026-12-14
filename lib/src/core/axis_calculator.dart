@@ -7,11 +7,7 @@ import 'chart_coordinates.dart';
 /// A formatted Y-axis price tick.
 class YAxisTick {
   /// Creates a [YAxisTick].
-  const YAxisTick({
-    required this.price,
-    required this.y,
-    required this.label,
-  });
+  const YAxisTick({required this.price, required this.y, required this.label});
 
   /// Numeric price value.
   final double price;
@@ -76,8 +72,11 @@ abstract final class AxisTickCalculator {
     String Function(double price)? formatter,
   }) {
     final span = viewport.maxPrice - viewport.minPrice;
-    final resolvedTargetCount = targetTickCount ??
-        math.max(4, (viewport.plotRect.height / minTickSpacingPx).round()).clamp(4, 24);
+    final resolvedTargetCount =
+        targetTickCount ??
+        math
+            .max(4, (viewport.plotRect.height / minTickSpacingPx).round())
+            .clamp(4, 24);
     if (span <= 0 || viewport.plotRect.height <= 0 || resolvedTargetCount < 2) {
       return const <YAxisTick>[];
     }
@@ -104,7 +103,11 @@ abstract final class AxisTickCalculator {
       final firstVal = (dMin / step).ceil() * step;
       final ticks = <YAxisTick>[];
       var guard = 0;
-      for (var v = firstVal; v <= dMax + step * 1e-6 && guard < 64; v += step, guard++) {
+      for (
+        var v = firstVal;
+        v <= dMax + step * 1e-6 && guard < 64;
+        v += step, guard++
+      ) {
         final price = fromDisplay(v);
         final y = viewport.yForPrice(price);
         if (y < viewport.plotRect.top - 1 || y > viewport.plotRect.bottom + 1) {
@@ -114,8 +117,8 @@ abstract final class AxisTickCalculator {
         final label = formatter != null
             ? formatter(price)
             : (isPct
-                ? '${clean > 0 ? '+' : ''}${clean.toStringAsFixed(2)}%'
-                : clean.toStringAsFixed(2));
+                  ? '${clean > 0 ? '+' : ''}${clean.toStringAsFixed(2)}%'
+                  : clean.toStringAsFixed(2));
         ticks.add(YAxisTick(price: price, y: y, label: label));
       }
       return ticks;
@@ -139,9 +142,11 @@ abstract final class AxisTickCalculator {
     final firstTick = (viewport.minPrice / step).ceil() * step;
     final ticks = <YAxisTick>[];
     var guard = 0;
-    for (var price = firstTick;
-        price <= viewport.maxPrice + step * 1e-6 && guard < 64;
-        price += step, guard++) {
+    for (
+      var price = firstTick;
+      price <= viewport.maxPrice + step * 1e-6 && guard < 64;
+      price += step, guard++
+    ) {
       final y = viewport.yForPrice(price);
       if (y < viewport.plotRect.top - 1 || y > viewport.plotRect.bottom + 1) {
         continue;
@@ -166,7 +171,10 @@ abstract final class AxisTickCalculator {
       return const <XAxisTick>[];
     }
 
-    final barStride = math.max(1, (minTickSpacingPx / viewport.barSpacing).ceil());
+    final barStride = math.max(
+      1,
+      (minTickSpacingPx / viewport.barSpacing).ceil(),
+    );
     final firstRaw = (viewport.leftBarIndex - 0.5).floor();
     final lastRaw = (viewport.rightBarIndex + 0.5).ceil();
 
@@ -190,7 +198,8 @@ abstract final class AxisTickCalculator {
         isUtc: true,
       );
 
-      final isNewDay = prevLocal == null ||
+      final isNewDay =
+          prevLocal == null ||
           local.year != prevLocal.year ||
           local.month != prevLocal.month ||
           local.day != prevLocal.day;

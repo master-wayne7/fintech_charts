@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../models/candle.dart';
 import '../utils/frame_safe_notifier.dart';
 
-/// Immutable comparison symbol series overlaid on [FintechCandleChart].
+/// Immutable comparison symbol series overlaid on `FintechCandleChart`.
 class CompareSymbolSeries {
   /// Creates a [CompareSymbolSeries].
   const CompareSymbolSeries({

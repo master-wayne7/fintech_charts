@@ -164,10 +164,10 @@ class FintechMultiPaneChart extends StatefulWidget {
   /// Padding around inline OHLC inside the main pane plot.
   final EdgeInsetsGeometry inlineOhlcPadding;
 
-  /// Alignment of [IndicatorLegendOverlay] inside the main pane plot.
+  /// Alignment of `IndicatorLegendOverlay` inside the main pane plot.
   final AlignmentGeometry legendAlignment;
 
-  /// Optional padding around [IndicatorLegendOverlay].
+  /// Optional padding around `IndicatorLegendOverlay`.
   final EdgeInsetsGeometry? legendPadding;
 
   /// Alignment of the floating nav pill inside the main pane plot.
@@ -176,16 +176,16 @@ class FintechMultiPaneChart extends StatefulWidget {
   /// Padding around the floating nav pill.
   final EdgeInsetsGeometry navPillPadding;
 
-  /// Alignment of [ChartDrawingStepBanner].
+  /// Alignment of `ChartDrawingStepBanner`.
   final AlignmentGeometry drawingStepBannerAlignment;
 
-  /// Padding around [ChartDrawingStepBanner].
+  /// Padding around `ChartDrawingStepBanner`.
   final EdgeInsetsGeometry drawingStepBannerPadding;
 
-  /// Alignment of [TradeExecutionDetailsCard].
+  /// Alignment of `TradeExecutionDetailsCard`.
   final AlignmentGeometry executionCardAlignment;
 
-  /// Padding around [TradeExecutionDetailsCard].
+  /// Padding around `TradeExecutionDetailsCard`.
   final EdgeInsetsGeometry executionCardPadding;
 
   /// Optional custom OHLC builder forwarded to [FintechCandleChart].

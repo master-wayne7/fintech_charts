@@ -70,7 +70,9 @@ class RenderCandleChart extends RenderBaseChart {
     super.detach();
   }
 
-  final ChartTextPainterCache _textCache = ChartTextPainterCache(maxEntries: 256);
+  final ChartTextPainterCache _textCache = ChartTextPainterCache(
+    maxEntries: 256,
+  );
 
   CandleChartRenderDetails? _lastRenderDetails;
 
@@ -114,9 +116,7 @@ class RenderCandleChart extends RenderBaseChart {
   }
 
   TextPainter _obtainLtpTextPainter(String text, TextStyle style) {
-    if (_ltpLabelTp != null &&
-        _lastLtpText == text &&
-        _lastLtpStyle == style) {
+    if (_ltpLabelTp != null && _lastLtpText == text && _lastLtpStyle == style) {
       return _ltpLabelTp!;
     }
     _ltpLabelTp?.dispose();
@@ -219,9 +219,9 @@ class RenderCandleChart extends RenderBaseChart {
     // 1. Axis tick calculations
     final customFormatter =
         (viewport.scaleMode == PriceScaleMode.linear ||
-                viewport.scaleMode == PriceScaleMode.logarithmic)
-            ? cfg.priceFormatter
-            : null;
+            viewport.scaleMode == PriceScaleMode.logarithmic)
+        ? cfg.priceFormatter
+        : null;
     final yTicks = AxisTickCalculator.computeYTicks(
       viewport: viewport,
       decimalPlaces: cfg.decimalPlaces,
@@ -246,7 +246,8 @@ class RenderCandleChart extends RenderBaseChart {
           );
     final maxVisibleVolume = visibleStats?.maxVolume ?? 0.0;
 
-    final useCache = attached &&
+    final useCache =
+        attached &&
         cfg.enablePictureCache &&
         paintSize.width > 0 &&
         paintSize.height > 0 &&
@@ -302,9 +303,11 @@ class RenderCandleChart extends RenderBaseChart {
         if (visibleRange.firstIndex <= endHashIdx &&
             visibleRange.firstIndex < overrides.length) {
           visibleOverrideHash = Object.hashAll(<Object?>[
-            for (var i = visibleRange.firstIndex;
-                i <= endHashIdx && i < overrides.length;
-                i++)
+            for (
+              var i = visibleRange.firstIndex;
+              i <= endHashIdx && i < overrides.length;
+              i++
+            )
               overrides[i],
           ]);
         }
@@ -340,7 +343,8 @@ class RenderCandleChart extends RenderBaseChart {
           firstTimestampMs: candles.first.timestampMs,
           penultimateCandle: candles[histMaxIdx],
         );
-        final vScale = (_volumePicture != null &&
+        final vScale =
+            (_volumePicture != null &&
                 _volumePictureKey == volKey &&
                 _volumeRefMaxVol > 0.0)
             ? (_volumeRefMaxVol / maxVisibleVolume)
@@ -380,7 +384,8 @@ class RenderCandleChart extends RenderBaseChart {
       }
 
       // Historical Series Picture (reused via GPU Y-affine transform on volatile swings!).
-      final allowAffineY = viewport.scaleMode == PriceScaleMode.linear &&
+      final allowAffineY =
+          viewport.scaleMode == PriceScaleMode.linear &&
           !viewport.invertedScale &&
           controller.chartType != CandleChartType.baseline;
       final cacheKey = _HistoryPictureKey(
@@ -406,7 +411,8 @@ class RenderCandleChart extends RenderBaseChart {
       final yScale = (allowAffineY && curSpan > 1e-12 && refSpan > 1e-12)
           ? (refSpan / curSpan)
           : 1.0;
-      final bool canReuseHistory = _historyPicture != null &&
+      final bool canReuseHistory =
+          _historyPicture != null &&
           _historyPictureKey == cacheKey &&
           (!allowAffineY || (yScale >= 0.65 && yScale <= 1.55));
 
@@ -626,19 +632,17 @@ class RenderCandleChart extends RenderBaseChart {
     }
   }
 
-  void _paintWatermark(
-    Canvas canvas,
-    Rect plotRect,
-    CandleChartConfig cfg,
-  ) {
-    final primaryText = (cfg.watermarkText != null &&
-            cfg.watermarkText!.trim().isNotEmpty)
+  void _paintWatermark(Canvas canvas, Rect plotRect, CandleChartConfig cfg) {
+    final primaryText =
+        (cfg.watermarkText != null && cfg.watermarkText!.trim().isNotEmpty)
         ? cfg.watermarkText!
         : controller.timeframe.label;
     final secondaryText = cfg.watermarkSecondaryText;
-    final baseColor = cfg.watermarkColor ??
-        (theme.axisTextStyle.color ?? const Color(0xFF94A3B8))
-            .withValues(alpha: 0.14);
+    final baseColor =
+        cfg.watermarkColor ??
+        (theme.axisTextStyle.color ?? const Color(0xFF94A3B8)).withValues(
+          alpha: 0.14,
+        );
 
     final primaryTp = _textCache.obtain(
       primaryText,
@@ -851,8 +855,9 @@ class RenderCandleChart extends RenderBaseChart {
     var tagIndex = 0;
     for (final s in comp.series) {
       if (!s.visible || s.candles.isEmpty) continue;
-      final anchorComp =
-          s.closeAtOrBefore(primary[range.firstIndex].timestampMs);
+      final anchorComp = s.closeAtOrBefore(
+        primary[range.firstIndex].timestampMs,
+      );
       if (anchorComp == null || !anchorComp.isFinite) continue;
 
       final path = Path();
@@ -862,7 +867,8 @@ class RenderCandleChart extends RenderBaseChart {
         final rawComp = s.closeAtOrBefore(primary[i].timestampMs);
         if (rawComp == null || !rawComp.isFinite) continue;
         lastCompVal = rawComp;
-        final mappedPrice = (s.normalizeToPercentage &&
+        final mappedPrice =
+            (s.normalizeToPercentage &&
                 anchorComp.abs() > 1e-9 &&
                 anchorPrimary.abs() > 1e-9)
             ? anchorPrimary * (rawComp / anchorComp)
@@ -897,19 +903,20 @@ class RenderCandleChart extends RenderBaseChart {
             : '${s.symbol} ${lastCompVal.toStringAsFixed(cfg.decimalPlaces)}';
         final tp = _textCache.obtain(
           label,
-          TextStyle(
-            color: s.color,
-            fontSize: 10,
-            fontWeight: FontWeight.w700,
-          ),
+          TextStyle(color: s.color, fontSize: 10, fontWeight: FontWeight.w700),
         );
         final double top = plotRect.top + 8.0 + tagIndex * (tp.height + 6.0);
-        final double left =
-            math.max(plotRect.left + 8.0, plotRect.right - tp.width - 14.0)
-                .toDouble();
+        final double left = math
+            .max(plotRect.left + 8.0, plotRect.right - tp.width - 14.0)
+            .toDouble();
         canvas.drawRRect(
           RRect.fromRectAndRadius(
-            Rect.fromLTWH(left - 4.0, top - 2.0, tp.width + 8.0, tp.height + 4.0),
+            Rect.fromLTWH(
+              left - 4.0,
+              top - 2.0,
+              tp.width + 8.0,
+              tp.height + 4.0,
+            ),
             const Radius.circular(4.0),
           ),
           Paint()..color = theme.backgroundColor.withValues(alpha: 0.78),
@@ -938,13 +945,16 @@ class RenderCandleChart extends RenderBaseChart {
     if (result == null || result.maxBinVolume <= 0) return;
 
     final vp = mapper.viewport;
-    final maxBarW = plotRect.width * cfg.volumeProfileWidthFraction.clamp(0.08, 0.5);
+    final maxBarW =
+        plotRect.width * cfg.volumeProfileWidthFraction.clamp(0.08, 0.5);
 
     if (cfg.showVolumeProfileValueArea) {
       final yVah = vp.yForPrice(result.vahPrice);
       final yVal = vp.yForPrice(result.valPrice);
       final vaTop = math.min(yVah, yVal).clamp(plotRect.top, plotRect.bottom);
-      final vaBottom = math.max(yVah, yVal).clamp(plotRect.top, plotRect.bottom);
+      final vaBottom = math
+          .max(yVah, yVal)
+          .clamp(plotRect.top, plotRect.bottom);
       if (vaBottom > vaTop) {
         canvas.drawRect(
           Rect.fromLTRB(plotRect.left, vaTop, plotRect.right, vaBottom),
@@ -964,10 +974,9 @@ class RenderCandleChart extends RenderBaseChart {
       final bottom = math.max(y1, y2) - 0.5;
       if (bottom <= plotRect.top || top >= plotRect.bottom) continue;
 
-      final inVa = bin.midPrice >= result.valPrice && bin.midPrice <= result.vahPrice;
-      final alpha = b == result.pocBinIndex
-          ? 0.45
-          : (inVa ? 0.30 : 0.14);
+      final inVa =
+          bin.midPrice >= result.valPrice && bin.midPrice <= result.vahPrice;
+      final alpha = b == result.pocBinIndex ? 0.45 : (inVa ? 0.30 : 0.14);
       final totalW = (bin.totalVolume / result.maxBinVolume) * maxBarW;
       final buyRatio = (bin.buyVolume / bin.totalVolume).clamp(0.0, 1.0);
       final buyW = totalW * buyRatio;
@@ -976,13 +985,23 @@ class RenderCandleChart extends RenderBaseChart {
 
       if (sellW > 0.5) {
         canvas.drawRect(
-          Rect.fromLTRB(rightX - totalW, top, rightX - buyW, math.max(top + 1.0, bottom)),
+          Rect.fromLTRB(
+            rightX - totalW,
+            top,
+            rightX - buyW,
+            math.max(top + 1.0, bottom),
+          ),
           Paint()..color = theme.bearishColor.withValues(alpha: alpha),
         );
       }
       if (buyW > 0.5) {
         canvas.drawRect(
-          Rect.fromLTRB(rightX - buyW, top, rightX, math.max(top + 1.0, bottom)),
+          Rect.fromLTRB(
+            rightX - buyW,
+            top,
+            rightX,
+            math.max(top + 1.0, bottom),
+          ),
           Paint()..color = theme.bullishColor.withValues(alpha: alpha),
         );
       }
@@ -1012,10 +1031,7 @@ class RenderCandleChart extends RenderBaseChart {
       final tagW = tp.width + 8.0;
       final tagH = tp.height + 4.0;
       final double tagTop = (pocY - tagH * 0.5)
-          .clamp(
-            plotRect.top,
-            math.max(plotRect.top, plotRect.bottom - tagH),
-          )
+          .clamp(plotRect.top, math.max(plotRect.top, plotRect.bottom - tagH))
           .toDouble();
       final tagLeft = plotRect.left + 8.0;
       canvas.drawRRect(
@@ -1105,8 +1121,7 @@ class RenderCandleChart extends RenderBaseChart {
     if (range == null || mapper.candles.length < 2) return;
 
     const dayMs = Duration.millisecondsPerDay;
-    final offsetMs =
-        (controller.marketHours?.utcOffsetMinutes ?? 0) * 60000;
+    final offsetMs = (controller.marketHours?.utcOffsetMinutes ?? 0) * 60000;
     _sessionBreakPaint
       ..color = theme.axisBorderColor.withValues(alpha: 0.55)
       ..strokeWidth = 1.0;
@@ -1273,11 +1288,7 @@ class RenderCandleChart extends RenderBaseChart {
     canvas.restore();
   }
 
-  void _paintXAxis(
-    Canvas canvas,
-    Rect xAxisRect,
-    List<XAxisTick> ticks,
-  ) {
+  void _paintXAxis(Canvas canvas, Rect xAxisRect, List<XAxisTick> ticks) {
     if (xAxisRect.width <= 0 || xAxisRect.height <= 0) return;
 
     canvas.save();
@@ -1368,17 +1379,17 @@ class _VolumePictureKey {
 
   @override
   int get hashCode => Object.hash(
-        plotRect,
-        devicePixelRatio,
-        bullColor,
-        bearColor,
-        rightBarIndex,
-        barSpacing,
-        volumeOverlayHeightFraction,
-        candlesLength,
-        firstTimestampMs,
-        penultimateCandle,
-      );
+    plotRect,
+    devicePixelRatio,
+    bullColor,
+    bearColor,
+    rightBarIndex,
+    barSpacing,
+    volumeOverlayHeightFraction,
+    candlesLength,
+    firstTimestampMs,
+    penultimateCandle,
+  );
 }
 
 class _HistoryPictureKey {
@@ -1439,20 +1450,20 @@ class _HistoryPictureKey {
 
   @override
   int get hashCode => Object.hashAll(<Object?>[
-        paintSize,
-        devicePixelRatio,
-        chartType,
-        theme,
-        rightBarIndex,
-        barSpacing,
-        scaleMode,
-        invertedScale,
-        exactMinPrice,
-        exactMaxPrice,
-        scaleAnchorPrice,
-        candlesLength,
-        firstTimestampMs,
-        penultimateCandle,
-        visibleOverrideHash,
-      ]);
+    paintSize,
+    devicePixelRatio,
+    chartType,
+    theme,
+    rightBarIndex,
+    barSpacing,
+    scaleMode,
+    invertedScale,
+    exactMinPrice,
+    exactMaxPrice,
+    scaleAnchorPrice,
+    candlesLength,
+    firstTimestampMs,
+    penultimateCandle,
+    visibleOverrideHash,
+  ]);
 }

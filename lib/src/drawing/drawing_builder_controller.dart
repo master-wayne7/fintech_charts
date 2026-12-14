@@ -102,10 +102,7 @@ class ChartDrawingBuilderController extends ChangeNotifier
 
   /// Updates the live preview anchor from [localPosition] (e.g. mouse hover
   /// or finger drag).
-  void updatePreview(
-    Offset localPosition,
-    CandleChartRenderDetails details,
-  ) {
+  void updatePreview(Offset localPosition, CandleChartRenderDetails details) {
     final strategy = activeStrategy;
     if (strategy == null || !details.plotRect.contains(localPosition)) {
       if (_previewResolution != null) {
@@ -184,8 +181,9 @@ class ChartDrawingBuilderController extends ChangeNotifier
     _freehandActive = false;
     _lastSampledBrushOffset = null;
 
-    final minPts =
-        strategy is MultiPointDrawingStepStrategy ? strategy.minPoints : 2;
+    final minPts = strategy is MultiPointDrawingStepStrategy
+        ? strategy.minPoints
+        : 2;
     if (_draftAnchors.length < minPts) {
       _draftAnchors.clear();
       _previewResolution = null;
@@ -236,10 +234,7 @@ class ChartDrawingBuilderController extends ChangeNotifier
     );
   }
 
-  void _sampleBrushPoint(
-    Offset localPosition,
-    ChartCoordinateMapper mapper,
-  ) {
+  void _sampleBrushPoint(Offset localPosition, ChartCoordinateMapper mapper) {
     final last = _lastSampledBrushOffset;
     if (last != null && (localPosition - last).distance < 4.0) return;
     _lastSampledBrushOffset = localPosition;

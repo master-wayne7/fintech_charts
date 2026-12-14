@@ -46,7 +46,13 @@ void main() {
       // NSE 09:15 - 15:30 IST (UTC+05:30).
       // Friday 2026-12-11 15:25 IST = 09:55 UTC
       const mh = MarketHours();
-      final friLastBarUtc = DateTime.utc(2026, 12, 11, 9, 55).millisecondsSinceEpoch;
+      final friLastBarUtc = DateTime.utc(
+        2026,
+        12,
+        11,
+        9,
+        55,
+      ).millisecondsSinceEpoch;
       final nextBarUtc = mh.timestampAfterTradingBars(
         anchorTimestampMs: friLastBarUtc,
         barDelta: 1,
@@ -54,8 +60,13 @@ void main() {
       );
 
       // Next 5m trading bar should be Monday 2026-12-14 09:15 IST = 03:45 UTC.
-      final expectedMonOpenUtc =
-          DateTime.utc(2026, 12, 14, 3, 45).millisecondsSinceEpoch;
+      final expectedMonOpenUtc = DateTime.utc(
+        2026,
+        12,
+        14,
+        3,
+        45,
+      ).millisecondsSinceEpoch;
       expect(nextBarUtc, expectedMonOpenUtc);
 
       final counted = mh.tradingBarsBetween(
@@ -131,7 +142,9 @@ void main() {
       expect(range.lastIndex, 49);
       expect(range.firstIndex, lessThanOrEqualTo(33));
 
-      final (minLow, maxHigh) = mapper.computeVisibleHighLow(paddingFraction: 0.0);
+      final (minLow, maxHigh) = mapper.computeVisibleHighLow(
+        paddingFraction: 0.0,
+      );
       expect(minLow, closeTo(candles[range.firstIndex].low, 1e-6));
       expect(maxHigh, closeTo(candles[range.lastIndex].high, 1e-6));
 
@@ -181,7 +194,10 @@ void main() {
       final tallYTicks = AxisTickCalculator.computeYTicks(viewport: tallVp);
       expect(tallYTicks.length, inInclusiveRange(8, 22));
       for (var i = 1; i < tallYTicks.length; i++) {
-        expect((tallYTicks[i].y - tallYTicks[i - 1].y).abs(), greaterThanOrEqualTo(30.0));
+        expect(
+          (tallYTicks[i].y - tallYTicks[i - 1].y).abs(),
+          greaterThanOrEqualTo(30.0),
+        );
       }
 
       final mapper = ChartCoordinateMapper(

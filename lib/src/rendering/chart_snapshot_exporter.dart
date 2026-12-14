@@ -49,7 +49,8 @@ abstract final class ChartSnapshotExporter {
     Size size = const Size(1200, 680),
     double pixelRatio = 2.0,
     List<ChartDrawingData> drawings = const <ChartDrawingData>[],
-    List<IndicatorInstanceConfig> indicators = const <IndicatorInstanceConfig>[],
+    List<IndicatorInstanceConfig> indicators =
+        const <IndicatorInstanceConfig>[],
     IndicatorController? indicatorController,
   }) async {
     final effectiveTheme = theme ?? FintechChartTheme.dark();

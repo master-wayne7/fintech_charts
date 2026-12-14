@@ -21,9 +21,15 @@ List<Candle> _makeMinuteCandles({int count = 30}) {
 void main() {
   group('Custom Timeframes & CandleResampler', () {
     test('Timeframe.tryParse parses standard & custom intervals', () {
-      expect(Timeframe.tryParse('7m'), const Timeframe(7, TimeframeUnit.minute));
+      expect(
+        Timeframe.tryParse('7m'),
+        const Timeframe(7, TimeframeUnit.minute),
+      );
       expect(Timeframe.tryParse('2h'), const Timeframe(2, TimeframeUnit.hour));
-      expect(Timeframe.tryParse('15s'), const Timeframe(15, TimeframeUnit.second));
+      expect(
+        Timeframe.tryParse('15s'),
+        const Timeframe(15, TimeframeUnit.second),
+      );
       expect(Timeframe.tryParse('1D'), Timeframe.d1);
       expect(Timeframe.tryParse('3W'), const Timeframe(3, TimeframeUnit.week));
       expect(Timeframe.tryParse('1M'), const Timeframe(1, TimeframeUnit.month));
@@ -33,32 +39,36 @@ void main() {
       expect(Timeframe.tryParse('abc'), isNull);
     });
 
-    test('CandleResampler aggregates 1m bars into custom 7m NSE session buckets',
-        () {
-      final source = _makeMinuteCandles(count: 14);
-      final resampled = CandleResampler.resample(
-        source,
-        const Timeframe(7, TimeframeUnit.minute),
-        marketHours: const MarketHours(),
-      );
+    test(
+      'CandleResampler aggregates 1m bars into custom 7m NSE session buckets',
+      () {
+        final source = _makeMinuteCandles(count: 14);
+        final resampled = CandleResampler.resample(
+          source,
+          const Timeframe(7, TimeframeUnit.minute),
+          marketHours: const MarketHours(),
+        );
 
-      expect(resampled.length, 2);
-      // First 7m bar covers source[0..6]
-      expect(resampled[0].timestampMs, source[0].timestampMs);
-      expect(resampled[0].open, closeTo(source[0].open, 1e-9));
-      expect(resampled[0].close, closeTo(source[6].close, 1e-9));
-      expect(
-        resampled[0].volume,
-        closeTo(
-          source.sublist(0, 7).fold<double>(0, (double s, Candle c) => s + c.volume),
-          1e-9,
-        ),
-      );
-      // Second 7m bar covers source[7..13]
-      expect(resampled[1].timestampMs, source[7].timestampMs);
-      expect(resampled[1].open, closeTo(source[7].open, 1e-9));
-      expect(resampled[1].close, closeTo(source[13].close, 1e-9));
-    });
+        expect(resampled.length, 2);
+        // First 7m bar covers source[0..6]
+        expect(resampled[0].timestampMs, source[0].timestampMs);
+        expect(resampled[0].open, closeTo(source[0].open, 1e-9));
+        expect(resampled[0].close, closeTo(source[6].close, 1e-9));
+        expect(
+          resampled[0].volume,
+          closeTo(
+            source
+                .sublist(0, 7)
+                .fold<double>(0, (double s, Candle c) => s + c.volume),
+            1e-9,
+          ),
+        );
+        // Second 7m bar covers source[7..13]
+        expect(resampled[1].timestampMs, source[7].timestampMs);
+        expect(resampled[1].open, closeTo(source[7].open, 1e-9));
+        expect(resampled[1].close, closeTo(source[13].close, 1e-9));
+      },
+    );
   });
 
   group('CanvasSettingsPanel, Watermark & Trays', () {
@@ -98,12 +108,22 @@ void main() {
         await tester.tap(
           find.byKey(const ValueKey<String>('chart_type_hollowCandle')),
         );
-        await tester.tap(find.byKey(const ValueKey<String>('toggle_log_scale')));
-        await tester.ensureVisible(find.byKey(const ValueKey<String>('toggle_h_grid')));
+        await tester.tap(
+          find.byKey(const ValueKey<String>('toggle_log_scale')),
+        );
+        await tester.ensureVisible(
+          find.byKey(const ValueKey<String>('toggle_h_grid')),
+        );
         await tester.tap(find.byKey(const ValueKey<String>('toggle_h_grid')));
-        await tester.ensureVisible(find.byKey(const ValueKey<String>('toggle_watermark')));
-        await tester.tap(find.byKey(const ValueKey<String>('toggle_watermark')));
-        await tester.ensureVisible(find.byKey(const ValueKey<String>('whitespace_inc')));
+        await tester.ensureVisible(
+          find.byKey(const ValueKey<String>('toggle_watermark')),
+        );
+        await tester.tap(
+          find.byKey(const ValueKey<String>('toggle_watermark')),
+        );
+        await tester.ensureVisible(
+          find.byKey(const ValueKey<String>('whitespace_inc')),
+        );
         await tester.tap(find.byKey(const ValueKey<String>('whitespace_inc')));
         await tester.pump();
 
@@ -140,9 +160,7 @@ void main() {
                     symbolLabel: 'RELIANCE',
                     onTimeframeSelected: (Timeframe tf) => notifiedTf = tf,
                   ),
-                  Expanded(
-                    child: FintechCandleChart(controller: ctrl),
-                  ),
+                  Expanded(child: FintechCandleChart(controller: ctrl)),
                   ChartBottomTray(controller: ctrl),
                 ],
               ),
@@ -152,7 +170,9 @@ void main() {
         await tester.pump();
 
         // Open custom TF creator and bump 7 -> 8 minutes, then Apply.
-        await tester.tap(find.byKey(const ValueKey<String>('tf_custom_toggle')));
+        await tester.tap(
+          find.byKey(const ValueKey<String>('tf_custom_toggle')),
+        );
         await tester.pump();
         await tester.tap(find.byKey(const ValueKey<String>('custom_tf_inc')));
         await tester.pump();

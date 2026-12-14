@@ -75,7 +75,7 @@ final class ThreePointDrawingStepStrategy extends DrawingBuilderStepStrategy {
 final class FixedPointDrawingStepStrategy extends DrawingBuilderStepStrategy {
   /// Creates a [FixedPointDrawingStepStrategy] requiring [pointCount] anchors.
   const FixedPointDrawingStepStrategy(this.pointCount)
-      : assert(pointCount >= 1);
+    : assert(pointCount >= 1);
 
   /// Exact number of anchors required to complete the drawing.
   final int pointCount;
@@ -126,10 +126,8 @@ final class MultiPointDrawingStepStrategy extends DrawingBuilderStepStrategy {
 
 /// Maps every [DrawingType] to its corresponding [DrawingBuilderStepStrategy].
 abstract final class DrawingStepStrategyRegistry {
-  static const OnePointDrawingStepStrategy _one =
-      OnePointDrawingStepStrategy();
-  static const TwoPointDrawingStepStrategy _two =
-      TwoPointDrawingStepStrategy();
+  static const OnePointDrawingStepStrategy _one = OnePointDrawingStepStrategy();
+  static const TwoPointDrawingStepStrategy _two = TwoPointDrawingStepStrategy();
   static const ThreePointDrawingStepStrategy _three =
       ThreePointDrawingStepStrategy();
   static const FixedPointDrawingStepStrategy _four =
@@ -154,8 +152,7 @@ abstract final class DrawingStepStrategyRegistry {
       DrawingType.anchorText ||
       DrawingType.arrowMarkUp ||
       DrawingType.arrowMarkDown ||
-      DrawingType.anchoredVwap =>
-        _one,
+      DrawingType.anchoredVwap => _one,
       DrawingType.trendline ||
       DrawingType.ray ||
       DrawingType.extendedLine ||
@@ -172,15 +169,15 @@ abstract final class DrawingStepStrategyRegistry {
       DrawingType.dateRange ||
       DrawingType.datePriceRange ||
       DrawingType.longPosition ||
-      DrawingType.shortPosition =>
-        _two,
+      DrawingType.shortPosition => _two,
       DrawingType.parallelChannel ||
       DrawingType.fibonacciExtension ||
-      DrawingType.triangle =>
-        _three,
+      DrawingType.triangle => _three,
       DrawingType.elliotCorrection => _four, // 0, A, B, C (4 anchors)
-      DrawingType.elliotDoubleCombo => _five, // 0, W, X, Y, Z? -> 0, W, X, Y (4) or 5
-      DrawingType.elliotImpulse || DrawingType.elliotTriangle => _six, // 0,1,2,3,4,5 (6 anchors)
+      DrawingType.elliotDoubleCombo =>
+        _five, // 0, W, X, Y, Z? -> 0, W, X, Y (4) or 5
+      DrawingType.elliotImpulse ||
+      DrawingType.elliotTriangle => _six, // 0,1,2,3,4,5 (6 anchors)
       DrawingType.elliotTripleCombo => _six,
       DrawingType.path => _path,
       DrawingType.brush => _brush,

@@ -78,7 +78,7 @@ class CandleChartDrawingsOverlay extends LeafRenderObjectWidget {
 /// specialized modular painters.
 ///
 /// [hitTestSelf] always returns `false` so pointer/gesture dispatch flows
-/// consistently through [FintechCandleChart].
+/// consistently through `FintechCandleChart`.
 class DrawingsRenderObject extends RenderBox {
   /// Creates a [DrawingsRenderObject].
   DrawingsRenderObject({
@@ -97,7 +97,9 @@ class DrawingsRenderObject extends RenderBox {
   /// Supplies current chart geometry.
   CandleChartRenderDetails? Function() detailsProvider;
 
-  final ChartTextPainterCache _textCache = ChartTextPainterCache(maxEntries: 96);
+  final ChartTextPainterCache _textCache = ChartTextPainterCache(
+    maxEntries: 96,
+  );
 
   ui.Picture? _drawingsPicture;
   bool _drawingsDirty = true;
@@ -217,7 +219,8 @@ class DrawingsRenderObject extends RenderBox {
         (d) => !d.isHidden && d.type == DrawingType.anchoredVwap,
       );
       final candleLen = mapper.candles.length;
-      final bool cacheValid = !_drawingsDirty &&
+      final bool cacheValid =
+          !_drawingsDirty &&
           !hasLiveVwap &&
           _drawingsPicture != null &&
           _picPlotRect == details.plotRect &&

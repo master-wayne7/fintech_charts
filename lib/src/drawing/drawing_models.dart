@@ -50,10 +50,10 @@ class DrawingAnchorPoint {
 
   /// Serializes to JSON.
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'timestampMs': timestampMs,
-        'price': price,
-        if (label != null) 'label': label,
-      };
+    'timestampMs': timestampMs,
+    'price': price,
+    if (label != null) 'label': label,
+  };
 
   @override
   bool operator ==(Object other) {
@@ -213,16 +213,16 @@ class ChartDrawingData {
 
   /// Serializes this drawing to a JSON-compatible map.
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'type': type.name,
-        'anchors': anchors.map((a) => a.toJson()).toList(growable: false),
-        'style': style.toJson(),
-        'text': text,
-        'locked': locked,
-        'isHidden': isHidden,
-        'zIndex': zIndex,
-        'properties': properties,
-      };
+    'id': id,
+    'type': type.name,
+    'anchors': anchors.map((a) => a.toJson()).toList(growable: false),
+    'style': style.toJson(),
+    'text': text,
+    'locked': locked,
+    'isHidden': isHidden,
+    'zIndex': zIndex,
+    'properties': properties,
+  };
 
   @override
   bool operator ==(Object other) {
@@ -250,15 +250,15 @@ class ChartDrawingData {
 
   @override
   int get hashCode => Object.hash(
-        id,
-        type,
-        Object.hashAll(anchors),
-        style,
-        text,
-        locked,
-        isHidden,
-        zIndex,
-      );
+    id,
+    type,
+    Object.hashAll(anchors),
+    style,
+    text,
+    locked,
+    isHidden,
+    zIndex,
+  );
 }
 
 /// Reusable saved style/parameter preset for a [DrawingType].
@@ -303,12 +303,12 @@ class DrawingTemplate {
 
   /// Serializes to JSON.
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'name': name,
-        'type': type.name,
-        'style': style.toJson(),
-        'properties': properties,
-      };
+    'id': id,
+    'name': name,
+    'type': type.name,
+    'style': style.toJson(),
+    'properties': properties,
+  };
 }
 
 /// Persistence interface for drawings and drawing templates (e.g. keyed by

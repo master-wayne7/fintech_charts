@@ -160,7 +160,7 @@ class ScriptExecutionResult {
   final bool overlay;
 
   /// Computed indicator series, cloud bands, and horizontal levels ready for
-  /// [IndicatorController.setCustomOutput].
+  /// `IndicatorController.setCustomOutput`.
   final IndicatorOutput output;
 
   /// Strategy fill markers (empty for pure indicators).

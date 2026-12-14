@@ -17,8 +17,8 @@ class BufferList<T> extends ListBase<T> {
     int capacity = 4096,
     this.overwriteOldest = true,
     this.growable = false,
-  })  : assert(capacity > 0, 'capacity must be positive'),
-        _buffer = List<T?>.filled(capacity, null, growable: false);
+  }) : assert(capacity > 0, 'capacity must be positive'),
+       _buffer = List<T?>.filled(capacity, null, growable: false);
 
   /// Creates a [BufferList] initialized from [items].
   factory BufferList.from(
@@ -30,7 +30,9 @@ class BufferList<T> extends ListBase<T> {
     final list = items is List<T> ? items : items.toList(growable: false);
     final effectiveCapacity = capacity ?? (list.isEmpty ? 64 : list.length);
     final result = BufferList<T>(
-      capacity: effectiveCapacity < list.length ? list.length : effectiveCapacity,
+      capacity: effectiveCapacity < list.length
+          ? list.length
+          : effectiveCapacity,
       overwriteOldest: overwriteOldest,
       growable: growable,
     );

@@ -109,7 +109,7 @@ class IndicatorController extends ChangeNotifier with FrameSafeNotifier {
   /// Cached [IndicatorOutput] for [id], or `null`.
   IndicatorOutput? outputFor(String id) => _outputs[id] ?? _customOutputs[id];
 
-  /// Registers or updates a custom [IndicatorOutput] (e.g. from [ScriptEngine]).
+  /// Registers or updates a custom [IndicatorOutput] (e.g. from `ScriptEngine`).
   void setCustomOutput(
     IndicatorOutput output, {
     double subChartHeight = 110.0,
@@ -291,9 +291,9 @@ class IndicatorController extends ChangeNotifier with FrameSafeNotifier {
     _configs
       ..clear()
       ..addAll(
-        decoded
-            .cast<Map<String, dynamic>>()
-            .map(IndicatorInstanceConfig.fromJson),
+        decoded.cast<Map<String, dynamic>>().map(
+          IndicatorInstanceConfig.fromJson,
+        ),
       );
     _recomputeAll();
     notifyListenersFrameSafe();
@@ -303,7 +303,8 @@ class IndicatorController extends ChangeNotifier with FrameSafeNotifier {
     if (!_hasCandleDataChanged()) return;
 
     final list = _chartController.displayCandles;
-    final canIncrement = _configs.isNotEmpty &&
+    final canIncrement =
+        _configs.isNotEmpty &&
         list.isNotEmpty &&
         _lastCandleCount > 0 &&
         _chartController.chartType == _lastChartType &&

@@ -10,12 +10,7 @@ enum IndicatorPlacement {
 }
 
 /// Visual plot geometry for an indicator series.
-enum IndicatorPlotStyle {
-  line,
-  stepLine,
-  histogram,
-  dots,
-}
+enum IndicatorPlotStyle { line, stepLine, histogram, dots }
 
 /// Catalog of built-in technical indicators (overlays + sub-chart oscillators).
 enum IndicatorType {
@@ -37,7 +32,11 @@ enum IndicatorType {
 
   volume('VOL', 'Volume', IndicatorPlacement.subchart),
   rsi('RSI', 'Relative Strength Index', IndicatorPlacement.subchart),
-  macd('MACD', 'Moving Average Convergence Divergence', IndicatorPlacement.subchart),
+  macd(
+    'MACD',
+    'Moving Average Convergence Divergence',
+    IndicatorPlacement.subchart,
+  ),
   stochastic('STOCH', 'Stochastic Oscillator', IndicatorPlacement.subchart),
   adx('ADX', 'Average Directional Index', IndicatorPlacement.subchart),
   atr('ATR', 'Average True Range', IndicatorPlacement.subchart),
@@ -227,161 +226,155 @@ class IndicatorInstanceConfig {
   }) {
     return switch (type) {
       IndicatorType.sma => IndicatorInstanceConfig(
-          id: id,
-          type: type,
-          params: const <String, num>{'period': 20},
-          colors: const <Color>[Color(0xFF38BDF8)],
-        ),
+        id: id,
+        type: type,
+        params: const <String, num>{'period': 20},
+        colors: const <Color>[Color(0xFF38BDF8)],
+      ),
       IndicatorType.ema => IndicatorInstanceConfig(
-          id: id,
-          type: type,
-          params: const <String, num>{'period': 20},
-          colors: const <Color>[Color(0xFFF59E0B)],
-        ),
+        id: id,
+        type: type,
+        params: const <String, num>{'period': 20},
+        colors: const <Color>[Color(0xFFF59E0B)],
+      ),
       IndicatorType.wma ||
       IndicatorType.dema ||
       IndicatorType.tema ||
-      IndicatorType.hma =>
-        IndicatorInstanceConfig(
-          id: id,
-          type: type,
-          params: const <String, num>{'period': 20},
-          colors: const <Color>[Color(0xFFA855F7)],
-        ),
+      IndicatorType.hma => IndicatorInstanceConfig(
+        id: id,
+        type: type,
+        params: const <String, num>{'period': 20},
+        colors: const <Color>[Color(0xFFA855F7)],
+      ),
       IndicatorType.vwap => IndicatorInstanceConfig(
-          id: id,
-          type: type,
-          colors: const <Color>[Color(0xFFEC4899)],
-        ),
+        id: id,
+        type: type,
+        colors: const <Color>[Color(0xFFEC4899)],
+      ),
       IndicatorType.bollingerBands => IndicatorInstanceConfig(
-          id: id,
-          type: type,
-          params: const <String, num>{'period': 20, 'stdDev': 2.0},
-          colors: const <Color>[
-            Color(0xFF38BDF8),
-            Color(0xFFF59E0B),
-            Color(0xFF38BDF8),
-          ],
-        ),
+        id: id,
+        type: type,
+        params: const <String, num>{'period': 20, 'stdDev': 2.0},
+        colors: const <Color>[
+          Color(0xFF38BDF8),
+          Color(0xFFF59E0B),
+          Color(0xFF38BDF8),
+        ],
+      ),
       IndicatorType.keltnerChannel => IndicatorInstanceConfig(
-          id: id,
-          type: type,
-          params: const <String, num>{'period': 20, 'multiplier': 1.5},
-          colors: const <Color>[
-            Color(0xFF22D3EE),
-            Color(0xFF94A3B8),
-            Color(0xFF22D3EE),
-          ],
-        ),
+        id: id,
+        type: type,
+        params: const <String, num>{'period': 20, 'multiplier': 1.5},
+        colors: const <Color>[
+          Color(0xFF22D3EE),
+          Color(0xFF94A3B8),
+          Color(0xFF22D3EE),
+        ],
+      ),
       IndicatorType.donchianChannel => IndicatorInstanceConfig(
-          id: id,
-          type: type,
-          params: const <String, num>{'period': 20},
-          colors: const <Color>[
-            Color(0xFF14B8A6),
-            Color(0xFF94A3B8),
-            Color(0xFF14B8A6),
-          ],
-        ),
+        id: id,
+        type: type,
+        params: const <String, num>{'period': 20},
+        colors: const <Color>[
+          Color(0xFF14B8A6),
+          Color(0xFF94A3B8),
+          Color(0xFF14B8A6),
+        ],
+      ),
       IndicatorType.supertrend => IndicatorInstanceConfig(
-          id: id,
-          type: type,
-          params: const <String, num>{'period': 10, 'multiplier': 3.0},
-          colors: const <Color>[Color(0xFF16A34A), Color(0xFFEF4444)],
-        ),
+        id: id,
+        type: type,
+        params: const <String, num>{'period': 10, 'multiplier': 3.0},
+        colors: const <Color>[Color(0xFF16A34A), Color(0xFFEF4444)],
+      ),
       IndicatorType.parabolicSar => IndicatorInstanceConfig(
-          id: id,
-          type: type,
-          params: const <String, num>{'step': 0.02, 'maxStep': 0.2},
-          colors: const <Color>[Color(0xFFFACC15)],
-        ),
+        id: id,
+        type: type,
+        params: const <String, num>{'step': 0.02, 'maxStep': 0.2},
+        colors: const <Color>[Color(0xFFFACC15)],
+      ),
       IndicatorType.ichimoku => IndicatorInstanceConfig(
-          id: id,
-          type: type,
-          params: const <String, num>{
-            'conversion': 9,
-            'base': 26,
-            'spanB': 52,
-          },
-          colors: const <Color>[
-            Color(0xFF38BDF8),
-            Color(0xFFEF4444),
-            Color(0xFF16A34A),
-            Color(0xFFEF4444),
-          ],
-        ),
+        id: id,
+        type: type,
+        params: const <String, num>{'conversion': 9, 'base': 26, 'spanB': 52},
+        colors: const <Color>[
+          Color(0xFF38BDF8),
+          Color(0xFFEF4444),
+          Color(0xFF16A34A),
+          Color(0xFFEF4444),
+        ],
+      ),
       IndicatorType.pivotPoints => IndicatorInstanceConfig(
-          id: id,
-          type: type,
-          colors: const <Color>[
-            Color(0xFFF59E0B),
-            Color(0xFF16A34A),
-            Color(0xFFEF4444),
-          ],
-        ),
+        id: id,
+        type: type,
+        colors: const <Color>[
+          Color(0xFFF59E0B),
+          Color(0xFF16A34A),
+          Color(0xFFEF4444),
+        ],
+      ),
       IndicatorType.autoFib => IndicatorInstanceConfig(
-          id: id,
-          type: type,
-          params: const <String, num>{'lookback': 50},
-          colors: const <Color>[Color(0xFF38BDF8)],
-        ),
+        id: id,
+        type: type,
+        params: const <String, num>{'lookback': 50},
+        colors: const <Color>[Color(0xFF38BDF8)],
+      ),
       IndicatorType.volume => IndicatorInstanceConfig(
-          id: id,
-          type: type,
-          params: const <String, num>{'maPeriod': 20},
-          colors: const <Color>[
-            Color(0xFF16A34A),
-            Color(0xFFEF4444),
-            Color(0xFFF59E0B),
-          ],
-        ),
+        id: id,
+        type: type,
+        params: const <String, num>{'maPeriod': 20},
+        colors: const <Color>[
+          Color(0xFF16A34A),
+          Color(0xFFEF4444),
+          Color(0xFFF59E0B),
+        ],
+      ),
       IndicatorType.rsi => IndicatorInstanceConfig(
-          id: id,
-          type: type,
-          params: const <String, num>{'period': 14},
-          colors: const <Color>[Color(0xFFA855F7)],
-        ),
+        id: id,
+        type: type,
+        params: const <String, num>{'period': 14},
+        colors: const <Color>[Color(0xFFA855F7)],
+      ),
       IndicatorType.macd => IndicatorInstanceConfig(
-          id: id,
-          type: type,
-          params: const <String, num>{'fast': 12, 'slow': 26, 'signal': 9},
-          colors: const <Color>[
-            Color(0xFF38BDF8),
-            Color(0xFFF59E0B),
-            Color(0xFF16A34A),
-            Color(0xFFEF4444),
-          ],
-        ),
+        id: id,
+        type: type,
+        params: const <String, num>{'fast': 12, 'slow': 26, 'signal': 9},
+        colors: const <Color>[
+          Color(0xFF38BDF8),
+          Color(0xFFF59E0B),
+          Color(0xFF16A34A),
+          Color(0xFFEF4444),
+        ],
+      ),
       IndicatorType.stochastic => IndicatorInstanceConfig(
-          id: id,
-          type: type,
-          params: const <String, num>{'kPeriod': 14, 'dPeriod': 3},
-          colors: const <Color>[Color(0xFF38BDF8), Color(0xFFF59E0B)],
-        ),
+        id: id,
+        type: type,
+        params: const <String, num>{'kPeriod': 14, 'dPeriod': 3},
+        colors: const <Color>[Color(0xFF38BDF8), Color(0xFFF59E0B)],
+      ),
       IndicatorType.adx => IndicatorInstanceConfig(
-          id: id,
-          type: type,
-          params: const <String, num>{'period': 14},
-          colors: const <Color>[
-            Color(0xFFF8FAFC),
-            Color(0xFF16A34A),
-            Color(0xFFEF4444),
-          ],
-        ),
+        id: id,
+        type: type,
+        params: const <String, num>{'period': 14},
+        colors: const <Color>[
+          Color(0xFFF8FAFC),
+          Color(0xFF16A34A),
+          Color(0xFFEF4444),
+        ],
+      ),
       IndicatorType.atr ||
       IndicatorType.cci ||
-      IndicatorType.mfi =>
-        IndicatorInstanceConfig(
-          id: id,
-          type: type,
-          params: const <String, num>{'period': 14},
-          colors: const <Color>[Color(0xFF38BDF8)],
-        ),
+      IndicatorType.mfi => IndicatorInstanceConfig(
+        id: id,
+        type: type,
+        params: const <String, num>{'period': 14},
+        colors: const <Color>[Color(0xFF38BDF8)],
+      ),
       IndicatorType.obv || IndicatorType.cvd => IndicatorInstanceConfig(
-          id: id,
-          type: type,
-          colors: const <Color>[Color(0xFF14B8A6), Color(0xFFEF4444)],
-        ),
+        id: id,
+        type: type,
+        colors: const <Color>[Color(0xFF14B8A6), Color(0xFFEF4444)],
+      ),
     };
   }
 
@@ -400,13 +393,12 @@ class IndicatorInstanceConfig {
   /// Whether this indicator is currently painted.
   final bool visible;
 
-  /// Preferred pane height when [type.defaultPlacement] is
+  /// Preferred pane height when [type] places on
   /// [IndicatorPlacement.subchart].
   final double subChartHeight;
 
   /// Reads an integer parameter with [fallback].
-  int intParam(String key, int fallback) =>
-      (params[key] ?? fallback).toInt();
+  int intParam(String key, int fallback) => (params[key] ?? fallback).toInt();
 
   /// Reads a double parameter with [fallback].
   double doubleParam(String key, double fallback) =>
@@ -437,13 +429,13 @@ class IndicatorInstanceConfig {
 
   /// Serializes to JSON.
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'type': type.name,
-        'params': params,
-        'colors': colors.map((c) => c.toARGB32()).toList(growable: false),
-        'visible': visible,
-        'subChartHeight': subChartHeight,
-      };
+    'id': id,
+    'type': type.name,
+    'params': params,
+    'colors': colors.map((c) => c.toARGB32()).toList(growable: false),
+    'visible': visible,
+    'subChartHeight': subChartHeight,
+  };
 }
 
 /// Reusable saved set of indicator configurations.

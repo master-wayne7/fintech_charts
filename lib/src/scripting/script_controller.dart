@@ -14,10 +14,7 @@ import 'script_engine.dart';
 /// Built-in named script template preset.
 class ScriptPreset {
   /// Creates a [ScriptPreset].
-  const ScriptPreset({
-    required this.name,
-    required this.source,
-  });
+  const ScriptPreset({required this.name, required this.source});
 
   /// Short display title for the preset chip.
   final String name;
@@ -50,7 +47,8 @@ class ScriptController extends ChangeNotifier with FrameSafeNotifier {
   static const List<ScriptPreset> presets = <ScriptPreset>[
     ScriptPreset(
       name: 'EMA Cross Strategy',
-      source: '''strategy('EMA Cross', overlay=true, initial_capital=100000, qty=10)
+      source:
+          '''strategy('EMA Cross', overlay=true, initial_capital=100000, qty=10)
 fast = ema(close, 9)
 slow = ema(close, 21)
 p1 = plot(fast, title='Fast 9', color=color.blue, linewidth=1.6)
@@ -210,7 +208,8 @@ if close >= e {
     final list = chartController.displayCandles;
     final head = list.isEmpty ? null : list.first;
     final tail = list.isEmpty ? null : list.last;
-    final changed = list.length != _lastCandleCount ||
+    final changed =
+        list.length != _lastCandleCount ||
         head != _lastHeadCandle ||
         tail != _lastTailCandle ||
         chartController.chartType != _lastChartType;

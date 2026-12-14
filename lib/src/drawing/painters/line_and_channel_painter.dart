@@ -160,8 +160,16 @@ abstract final class LineAndChannelPainter {
 
       case DrawingType.extendedLine:
         if (pts.length < 2) return;
-        final farA = DrawingPaintUtils.projectToBounds(pts[1], pts[0], plotRect);
-        final farB = DrawingPaintUtils.projectToBounds(pts[0], pts[1], plotRect);
+        final farA = DrawingPaintUtils.projectToBounds(
+          pts[1],
+          pts[0],
+          plotRect,
+        );
+        final farB = DrawingPaintUtils.projectToBounds(
+          pts[0],
+          pts[1],
+          plotRect,
+        );
         DrawingPaintUtils.drawStyledSegment(
           canvas,
           farA,

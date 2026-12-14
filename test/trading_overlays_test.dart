@@ -140,11 +140,7 @@ void main() {
           ),
         ],
         alerts: const <ChartPriceAlert>[
-          ChartPriceAlert(
-            id: 'alt-1',
-            price: 109.0,
-            message: 'Breakout',
-          ),
+          ChartPriceAlert(id: 'alt-1', price: 109.0, message: 'Breakout'),
         ],
         onOrderPriceChanged: (String id, double price) {
           updatedOrderId = id;
@@ -218,11 +214,7 @@ void main() {
             ),
           ],
           alerts: const <ChartPriceAlert>[
-            ChartPriceAlert(
-              id: 'alt-1',
-              price: 111.5,
-              message: 'Target',
-            ),
+            ChartPriceAlert(id: 'alt-1', price: 111.5, message: 'Target'),
           ],
           basketLegs: const <ChartBasketLeg>[
             ChartBasketLeg(
@@ -305,7 +297,9 @@ void main() {
         expect(find.textContaining('BUY (2 fills)'), findsOneWidget);
 
         // Close the execution details card via its close button.
-        await tester.tap(find.byKey(const ValueKey<String>('close_exec_details')));
+        await tester.tap(
+          find.byKey(const ValueKey<String>('close_exec_details')),
+        );
         await tester.pump();
         expect(tradeController.selectedExecutionGroup, isNull);
 
@@ -327,60 +321,57 @@ void main() {
       },
     );
 
-    test(
-      'Auto-Trailing SL ratchets SL on favorable ticks without loosening on pullbacks',
-      () {
-        double? lastCallbackSl;
-        final longOnly = TradeOverlayController(
-          positions: const <ChartTradePosition>[
-            ChartTradePosition(
-              id: 'long-1',
-              side: TradeSide.buy,
-              quantity: 1,
-              averagePrice: 100.0,
-              stopLossPrice: 95.0,
-              trailingStopDistance: 5.0,
-              trailingStopStep: 1.0,
-            ),
-          ],
-          onPositionSlChanged: (String id, double sl) => lastCallbackSl = sl,
-        );
+    test('Auto-Trailing SL ratchets SL on favorable ticks without loosening on pullbacks', () {
+      double? lastCallbackSl;
+      final longOnly = TradeOverlayController(
+        positions: const <ChartTradePosition>[
+          ChartTradePosition(
+            id: 'long-1',
+            side: TradeSide.buy,
+            quantity: 1,
+            averagePrice: 100.0,
+            stopLossPrice: 95.0,
+            trailingStopDistance: 5.0,
+            trailingStopStep: 1.0,
+          ),
+        ],
+        onPositionSlChanged: (String id, double sl) => lastCallbackSl = sl,
+      );
 
-        // Long move +0.5 => candidate 95.5 (diff 0.5 < step 1.0) -> no update
-        expect(longOnly.applyLivePriceTick(100.5), isFalse);
-        expect(longOnly.positions.single.stopLossPrice, closeTo(95.0, 1e-9));
+      // Long move +0.5 => candidate 95.5 (diff 0.5 < step 1.0) -> no update
+      expect(longOnly.applyLivePriceTick(100.5), isFalse);
+      expect(longOnly.positions.single.stopLossPrice, closeTo(95.0, 1e-9));
 
-        // Long move +2.0 => candidate 97.0 (diff 2.0 >= step 1.0) -> ratchets up
-        expect(longOnly.applyLivePriceTick(102.0), isTrue);
-        expect(longOnly.positions.single.stopLossPrice, closeTo(97.0, 1e-9));
-        expect(lastCallbackSl, closeTo(97.0, 1e-9));
+      // Long move +2.0 => candidate 97.0 (diff 2.0 >= step 1.0) -> ratchets up
+      expect(longOnly.applyLivePriceTick(102.0), isTrue);
+      expect(longOnly.positions.single.stopLossPrice, closeTo(97.0, 1e-9));
+      expect(lastCallbackSl, closeTo(97.0, 1e-9));
 
-        // Pullback to 99.0 must NOT loosen SL below 97.0
-        expect(longOnly.applyLivePriceTick(99.0), isFalse);
-        expect(longOnly.positions.single.stopLossPrice, closeTo(97.0, 1e-9));
+      // Pullback to 99.0 must NOT loosen SL below 97.0
+      expect(longOnly.applyLivePriceTick(99.0), isFalse);
+      expect(longOnly.positions.single.stopLossPrice, closeTo(97.0, 1e-9));
 
-        // Short position ratchets downward on falling price, holds on bounce
-        final shortOnly = TradeOverlayController(
-          positions: const <ChartTradePosition>[
-            ChartTradePosition(
-              id: 'short-1',
-              side: TradeSide.sell,
-              quantity: 1,
-              averagePrice: 200.0,
-              stopLossPrice: 210.0,
-              trailingStopDistance: 8.0,
-            ),
-          ],
-        );
-        expect(shortOnly.applyLivePriceTick(198.0), isTrue);
-        expect(shortOnly.positions.single.stopLossPrice, closeTo(206.0, 1e-9));
-        expect(shortOnly.applyLivePriceTick(203.0), isFalse);
-        expect(shortOnly.positions.single.stopLossPrice, closeTo(206.0, 1e-9));
+      // Short position ratchets downward on falling price, holds on bounce
+      final shortOnly = TradeOverlayController(
+        positions: const <ChartTradePosition>[
+          ChartTradePosition(
+            id: 'short-1',
+            side: TradeSide.sell,
+            quantity: 1,
+            averagePrice: 200.0,
+            stopLossPrice: 210.0,
+            trailingStopDistance: 8.0,
+          ),
+        ],
+      );
+      expect(shortOnly.applyLivePriceTick(198.0), isTrue);
+      expect(shortOnly.positions.single.stopLossPrice, closeTo(206.0, 1e-9));
+      expect(shortOnly.applyLivePriceTick(203.0), isFalse);
+      expect(shortOnly.positions.single.stopLossPrice, closeTo(206.0, 1e-9));
 
-        longOnly.dispose();
-        shortOnly.dispose();
-      },
-    );
+      longOnly.dispose();
+      shortOnly.dispose();
+    });
 
     testWidgets(
       'Crosshair + pill and Tap & Trade emit quick-order price & side, while Volume Overlay + High/Low callouts paint cleanly',

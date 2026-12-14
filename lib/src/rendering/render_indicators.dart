@@ -124,13 +124,14 @@ abstract final class IndicatorSeriesRenderer {
       ..style = PaintingStyle.fill;
     final bearBandPaint = band.bearishFillColor != null
         ? (Paint()
-          ..color = band.bearishFillColor!
-          ..style = PaintingStyle.fill)
+            ..color = band.bearishFillColor!
+            ..style = PaintingStyle.fill)
         : bullBandPaint;
 
     var segStart = -1;
     for (var i = startIdx; i <= endIdx + 1; i++) {
-      final valid = i <= endIdx &&
+      final valid =
+          i <= endIdx &&
           i < upper.length &&
           i < lower.length &&
           upper[i] != null &&
@@ -323,12 +324,16 @@ abstract final class IndicatorSeriesRenderer {
         }
 
       case IndicatorPlotStyle.histogram:
-        final baseVal = (0.0).clamp(viewport.minPrice, viewport.maxPrice).toDouble();
+        final baseVal = (0.0)
+            .clamp(viewport.minPrice, viewport.maxPrice)
+            .toDouble();
         final baseY = viewport.yForPrice(baseVal);
         final halfW = math.max(0.5 / dpr, layout.candleWidth * 0.5);
         final posPaint = Paint()..color = series.color.withValues(alpha: 0.78);
         final negPaint = Paint()
-          ..color = (series.negativeColor ?? series.color).withValues(alpha: 0.78);
+          ..color = (series.negativeColor ?? series.color).withValues(
+            alpha: 0.78,
+          );
 
         final posPath = Path();
         final negPath = Path();
@@ -476,7 +481,9 @@ class MainIndicatorsRenderObject extends RenderBox {
   /// Supplies current chart geometry.
   CandleChartRenderDetails? Function() detailsProvider;
 
-  final ChartTextPainterCache _textCache = ChartTextPainterCache(maxEntries: 64);
+  final ChartTextPainterCache _textCache = ChartTextPainterCache(
+    maxEntries: 64,
+  );
 
   CandleChartController get chartController => _chartController;
   set chartController(CandleChartController value) {
@@ -735,10 +742,14 @@ class _SubChartIndicatorPaneState extends State<SubChartIndicatorPane> {
                       theme: effectiveTheme,
                       devicePixelRatio: dpr,
                       detailsProvider: () => _renderObject?.lastDetails,
-                      decimalPlaces: widget.chartController.config.decimalPlaces,
+                      decimalPlaces:
+                          widget.chartController.config.decimalPlaces,
                       utcOffsetMinutes:
-                          widget.chartController.marketHours?.utcOffsetMinutes ??
-                              0,
+                          widget
+                              .chartController
+                              .marketHours
+                              ?.utcOffsetMinutes ??
+                          0,
                     ),
                   ),
                 ],
@@ -755,8 +766,9 @@ class _SubChartIndicatorPaneState extends State<SubChartIndicatorPane> {
               child: ListenableBuilder(
                 listenable: widget.indicatorController,
                 builder: (BuildContext context, _) {
-                  final output =
-                      widget.indicatorController.outputFor(widget.indicatorId);
+                  final output = widget.indicatorController.outputFor(
+                    widget.indicatorId,
+                  );
                   final title = output?.title ?? widget.indicatorId;
                   String? liveVal;
                   Color accentValColor = effectiveTheme.ltpLineColor;
@@ -781,8 +793,9 @@ class _SubChartIndicatorPaneState extends State<SubChartIndicatorPane> {
                     decoration: BoxDecoration(
                       color: _hoveringLegend
                           ? effectiveTheme.surfaceBackgroundColor
-                          : effectiveTheme.backgroundColor
-                              .withValues(alpha: 0.65),
+                          : effectiveTheme.backgroundColor.withValues(
+                              alpha: 0.65,
+                            ),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Row(
@@ -881,8 +894,10 @@ class _SubChartIndicatorPaneState extends State<SubChartIndicatorPane> {
                         GestureDetector(
                           key: ValueKey<String>('sub_up_${widget.indicatorId}'),
                           onTap: canMoveUp
-                              ? () => widget.indicatorController
-                                  .moveSubChart(widget.indicatorId, -1)
+                              ? () => widget.indicatorController.moveSubChart(
+                                  widget.indicatorId,
+                                  -1,
+                                )
                               : null,
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -903,8 +918,10 @@ class _SubChartIndicatorPaneState extends State<SubChartIndicatorPane> {
                             'sub_down_${widget.indicatorId}',
                           ),
                           onTap: canMoveDown
-                              ? () => widget.indicatorController
-                                  .moveSubChart(widget.indicatorId, 1)
+                              ? () => widget.indicatorController.moveSubChart(
+                                  widget.indicatorId,
+                                  1,
+                                )
                               : null,
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -988,7 +1005,9 @@ class _SubChartRenderObject extends RenderBox {
   FintechChartTheme _theme;
   double _devicePixelRatio;
 
-  final ChartTextPainterCache _textCache = ChartTextPainterCache(maxEntries: 96);
+  final ChartTextPainterCache _textCache = ChartTextPainterCache(
+    maxEntries: 96,
+  );
   CandleChartRenderDetails? _lastDetails;
 
   CandleChartRenderDetails? get lastDetails => _lastDetails;
@@ -1071,7 +1090,10 @@ class _SubChartRenderObject extends RenderBox {
       plotRect.height,
     );
 
-    canvas.drawRect(Offset.zero & size, Paint()..color = _theme.backgroundColor);
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = _theme.backgroundColor,
+    );
 
     final output = _indicatorController.outputFor(_indicatorId);
     final candles = _chartController.displayCandles;
@@ -1121,7 +1143,11 @@ class _SubChartRenderObject extends RenderBox {
         ..strokeWidth = _theme.gridStrokeWidth;
       for (final t in yTicks) {
         final y = CandlePixelGrid.snapToPixelCenter(t.y, _devicePixelRatio);
-        canvas.drawLine(Offset(plotRect.left, y), Offset(plotRect.right, y), gp);
+        canvas.drawLine(
+          Offset(plotRect.left, y),
+          Offset(plotRect.right, y),
+          gp,
+        );
       }
     }
 
@@ -1211,7 +1237,9 @@ class _SubChartRenderObject extends RenderBox {
     final pad = span * 0.1;
     final finalMin = output.yMinHint ?? (minV - pad);
     final finalMax = output.yMaxHint ?? (maxV + pad);
-    return finalMax > finalMin ? (finalMin, finalMax) : (finalMin, finalMin + 1.0);
+    return finalMax > finalMin
+        ? (finalMin, finalMax)
+        : (finalMin, finalMin + 1.0);
   }
 
   @override

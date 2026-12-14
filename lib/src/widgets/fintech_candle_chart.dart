@@ -341,8 +341,9 @@ class _FintechCandleChartState extends State<FintechCandleChart>
   Offset? _twoPointDragOrigin;
   TradeOverlayHit? _activeTradeDrag;
 
-  final ValueNotifier<MouseCursor> _cursorNotifier =
-      ValueNotifier<MouseCursor>(SystemMouseCursors.precise);
+  final ValueNotifier<MouseCursor> _cursorNotifier = ValueNotifier<MouseCursor>(
+    SystemMouseCursors.precise,
+  );
   final ValueNotifier<bool> _hoveringNotifier = ValueNotifier<bool>(false);
   late final ValueNotifier<bool> _isEmptyNotifier;
   final Set<int> _activePointers = <int>{};
@@ -442,7 +443,9 @@ class _FintechCandleChartState extends State<FintechCandleChart>
       oldWidget.crosshairSyncController,
       widget.crosshairSyncController,
     )) {
-      oldWidget.crosshairSyncController?.removeListener(_onSyncCrossHairChanged);
+      oldWidget.crosshairSyncController?.removeListener(
+        _onSyncCrossHairChanged,
+      );
       widget.crosshairSyncController?.addListener(_onSyncCrossHairChanged);
     }
   }
@@ -568,7 +571,8 @@ class _FintechCandleChartState extends State<FintechCandleChart>
           _crossHair.isActive &&
           !(widget.drawingBuilderController?.isBuilding ?? false)) {
         final quickRect = _crossHair.quickOrderButtonRect;
-        final hitsQuick = quickRect != null &&
+        final hitsQuick =
+            quickRect != null &&
             quickRect.inflate(8.0).contains(event.localPosition);
         if (!hitsQuick) {
           final yPill = _crossHair.yAxisPillRect;
@@ -650,7 +654,8 @@ class _FintechCandleChartState extends State<FintechCandleChart>
           final quickRect = _crossHair.quickOrderButtonRect;
           if (hit != null) {
             _updateHoverCursor(SystemMouseCursors.grab);
-          } else if (quickRect != null && quickRect.inflate(4.0).contains(pos)) {
+          } else if (quickRect != null &&
+              quickRect.inflate(4.0).contains(pos)) {
             _updateHoverCursor(SystemMouseCursors.click);
           } else {
             _updateHoverCursor(SystemMouseCursors.precise);
@@ -763,9 +768,12 @@ class _FintechCandleChartState extends State<FintechCandleChart>
               priceFormatter: widget.controller.config.priceFormatter,
               utcOffsetMinutes:
                   widget.controller.marketHours?.utcOffsetMinutes ?? 0,
-              showQuickOrderButton: widget.showCrosshairQuickOrderButton &&
+              showQuickOrderButton:
+                  widget.showCrosshairQuickOrderButton &&
                   (widget.onQuickOrderRequested ??
-                          widget.tradeOverlayController?.onQuickOrderRequested ??
+                          widget
+                              .tradeOverlayController
+                              ?.onQuickOrderRequested ??
                           widget.onCreateAlertAtPrice) !=
                       null,
             ),
@@ -842,553 +850,602 @@ class _FintechCandleChartState extends State<FintechCandleChart>
     if (widget.enableGestures) {
       interactiveChart = ValueListenableBuilder<MouseCursor>(
         valueListenable: _cursorNotifier,
-        builder: (BuildContext context, MouseCursor activeCursor, Widget? child) {
-          return ChartPointerListener(
-            cursor: activeCursor,
-            onChartPointerEvent: _handlePointerEvent,
-            child: child!,
-          );
-        },
+        builder:
+            (BuildContext context, MouseCursor activeCursor, Widget? child) {
+              return ChartPointerListener(
+                cursor: activeCursor,
+                onChartPointerEvent: _handlePointerEvent,
+                child: child!,
+              );
+            },
         child: RawGestureDetector(
-        behavior: HitTestBehavior.opaque,
-        gestures: <Type, GestureRecognizerFactory>{
-          LongPressGestureRecognizer:
-              GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
-            () => LongPressGestureRecognizer(
-              duration: const Duration(milliseconds: 280),
-              postAcceptSlopTolerance: null,
-            ),
-            (LongPressGestureRecognizer instance) {
-              instance
-                ..onLongPressStart = (LongPressStartDetails d) {
-                  final rd = _latestDetails;
-                  if (rd == null || !rd.plotRect.contains(d.localPosition)) {
-                    return;
-                  }
-                  if (widget.drawingBuilderController?.isBuilding ?? false) {
-                    return;
-                  }
-                  _axisDragZoom.cancelMomentumScroll();
-                  setState(() {
-                    _contextMenuPos = null;
-                    _crosshairActionPos = null;
-                    _touchCrosshairPinned = true;
-                  });
-                  _syncUserInteracting();
-                  _crossHair.updateFromLocalPosition(d.localPosition, rd);
-                }
-                ..onLongPressMoveUpdate = (LongPressMoveUpdateDetails d) {
-                  if (!_touchCrosshairPinned) return;
-                  final rd = _latestDetails;
-                  if (rd == null) return;
-                  final clamped = Offset(
-                    d.localPosition.dx.clamp(rd.plotRect.left, rd.plotRect.right),
-                    d.localPosition.dy.clamp(rd.plotRect.top, rd.plotRect.bottom),
-                  );
-                  _crossHair.updateFromLocalPosition(clamped, rd);
-                }
-                ..onLongPressEnd = (LongPressEndDetails d) {
-                  // Keep crosshair pinned after finger lift for end-label
-                  // X/Y scrubbing and `+` Super Alert / H-Line actions.
-                };
-            },
-          ),
-          TwoFingerHoldGestureRecognizer: GestureRecognizerFactoryWithHandlers<
-              TwoFingerHoldGestureRecognizer>(
-            () => TwoFingerHoldGestureRecognizer(
-              holdDuration: widget.twoFingerHoldDuration,
-            ),
-            (TwoFingerHoldGestureRecognizer instance) {
-              instance
-                ..onHoldStart = (TwoFingerHoldDetails d) {
-                  _twoFingerHoldActive = true;
-                  final details = _latestDetails;
-                  if (details != null) {
-                    _crossHair.updateFromLocalPosition(
-                      d.localPosition,
-                      details,
-                    );
-                  }
-                }
-                ..onHoldUpdate = (TwoFingerHoldDetails d) {
-                  final details = _latestDetails;
-                  if (details != null) {
-                    _crossHair.updateFromLocalPosition(
-                      d.localPosition,
-                      details,
-                    );
-                  }
-                }
-                ..onHoldEnd = () {
-                  _twoFingerHoldActive = false;
-                  _crossHair.hide();
-                };
-            },
-          ),
-          ScaleGestureRecognizer:
-              GestureRecognizerFactoryWithHandlers<ScaleGestureRecognizer>(
-            () => ScaleGestureRecognizer(),
-            (ScaleGestureRecognizer instance) {
-              instance
-                ..onStart = (ScaleStartDetails details) {
-                  _axisDragZoom.cancelMomentumScroll();
-                  _scaleStartSpacing = widget.controller.barSpacing;
-                  _lastFocalPoint = details.localFocalPoint;
-                  _activeDrawingDrag = null;
-                  _crosshairAxisDrag = null;
-                  _freehandStrokeActive = false;
-                  _touchDrawingCursorActive = false;
-                  _twoPointDragActive = false;
-                  _twoPointDragOrigin = null;
-                  _activeTradeDrag = null;
-
-                  final rd = _latestDetails;
-                  final builder = widget.drawingBuilderController;
-                  final drawCtrl = widget.drawController;
-                  final tradeCtrl = widget.tradeOverlayController;
-                  final dragOrigin = _pointerDownLocal ?? details.localFocalPoint;
-
-                  if (_crosshairAxisDrag != null) {
-                    return;
-                  }
-                  if (rd != null &&
-                      builder != null &&
-                      builder.isBuilding &&
-                      (rd.plotRect.contains(dragOrigin) ||
-                          details.kind == PointerDeviceKind.touch)) {
-                    final strategy = builder.activeStrategy;
-                    if (strategy?.isFreehandStroke ?? false) {
-                      _freehandStrokeActive = true;
-                      builder.startFreehandStroke(dragOrigin, rd);
-                      return;
-                    }
-                    if (details.kind == PointerDeviceKind.touch &&
-                        (strategy?.requiredPointCount ?? 0) > 2 &&
-                        details.pointerCount == 1) {
-                      _touchDrawingCursorActive = true;
-                      final clamped = _clampToPlot(dragOrigin, rd.plotRect);
-                      _crossHair.updateFromLocalPosition(clamped, rd);
-                      builder.updatePreview(clamped, rd);
-                      return;
-                    }
-                    if (strategy?.requiredPointCount == 2 &&
-                        builder.draftAnchors.length < 2 &&
-                        details.pointerCount == 1) {
-                      _twoPointDragActive = true;
-                      _twoPointDragStartedEmpty = builder.draftAnchors.isEmpty;
-                      _twoPointDragOrigin = dragOrigin;
-                      if (_twoPointDragStartedEmpty) {
-                        builder.placePoint(dragOrigin, rd);
+          behavior: HitTestBehavior.opaque,
+          gestures: <Type, GestureRecognizerFactory>{
+            LongPressGestureRecognizer:
+                GestureRecognizerFactoryWithHandlers<
+                  LongPressGestureRecognizer
+                >(
+                  () => LongPressGestureRecognizer(
+                    duration: const Duration(milliseconds: 280),
+                    postAcceptSlopTolerance: null,
+                  ),
+                  (LongPressGestureRecognizer instance) {
+                    instance
+                      ..onLongPressStart = (LongPressStartDetails d) {
+                        final rd = _latestDetails;
+                        if (rd == null ||
+                            !rd.plotRect.contains(d.localPosition)) {
+                          return;
+                        }
+                        if (widget.drawingBuilderController?.isBuilding ??
+                            false) {
+                          return;
+                        }
+                        _axisDragZoom.cancelMomentumScroll();
+                        setState(() {
+                          _contextMenuPos = null;
+                          _crosshairActionPos = null;
+                          _touchCrosshairPinned = true;
+                        });
+                        _syncUserInteracting();
+                        _crossHair.updateFromLocalPosition(d.localPosition, rd);
                       }
-                      builder.updatePreview(details.localFocalPoint, rd);
-                      return;
-                    }
-                  }
-
-                  if (rd != null &&
-                      tradeCtrl != null &&
-                      details.pointerCount == 1 &&
-                      !(builder?.isBuilding ?? false) &&
-                      rd.plotRect.contains(dragOrigin)) {
-                    final tradeHit = tradeCtrl.hitTestAt(dragOrigin, rd);
-                    if (tradeHit != null &&
-                        (tradeHit.kind == TradeOverlayTargetKind.orderLine ||
-                            tradeHit.kind ==
-                                TradeOverlayTargetKind.positionStopLoss ||
-                            tradeHit.kind ==
-                                TradeOverlayTargetKind.positionTakeProfit ||
-                            tradeHit.kind ==
-                                TradeOverlayTargetKind.alertLine)) {
-                      _activeTradeDrag = tradeHit;
-                      tradeCtrl.beginTargetDrag(
-                        tradeHit.kind,
-                        tradeHit.targetId,
-                      );
-                      return;
-                    }
-                  }
-
-                  if (rd != null &&
-                      drawCtrl != null &&
-                      details.pointerCount == 1 &&
-                      !(builder?.isBuilding ?? false) &&
-                      rd.plotRect.contains(dragOrigin)) {
-                    final hit = drawCtrl.hitTestAt(
-                      dragOrigin,
-                      rd.mapper,
-                      kind: details.kind ?? PointerDeviceKind.touch,
-                      ignoreLocked: true,
-                    );
-                    if (hit != null) {
-                      _activeDrawingDrag = hit;
-                      _rawAnchorDragOffset = dragOrigin;
-                      drawCtrl.selectDrawing(hit.drawing.id);
-                      drawCtrl.beginEditTransaction();
-                      return;
-                    }
-                  }
-
-                  _activeDragRegion = rd != null
-                      ? AxisDragZoomController.hitRegion(
-                          localPosition: details.localFocalPoint,
-                          plotRect: rd.plotRect,
-                          yAxisRect: rd.yAxisRect,
-                          xAxisRect: rd.xAxisRect,
-                        )
-                      : DragAxisType.plot;
-                }
-                ..onUpdate = (ScaleUpdateDetails details) {
-                  if (_twoFingerHoldActive) return;
-                  final rd = _latestDetails;
-                  final plotRect = _plotRect;
-                  final prevFocal = _lastFocalPoint;
-                  _lastFocalPoint = details.localFocalPoint;
-
-                  if (_freehandStrokeActive && rd != null) {
-                    widget.drawingBuilderController?.updatePreview(
-                      details.localFocalPoint,
-                      rd,
-                    );
-                    return;
-                  }
-
-                  if ((_twoPointDragActive || _touchDrawingCursorActive) &&
-                      rd != null) {
-                    final clamped = _clampToPlot(
-                      details.localFocalPoint,
-                      rd.plotRect,
-                    );
-                    _crossHair.updateFromLocalPosition(clamped, rd);
-                    widget.drawingBuilderController?.updatePreview(clamped, rd);
-                    return;
-                  }
-
-                  if (_crosshairAxisDrag != null && rd != null) {
-                    if (_crosshairAxisDrag == DragAxisType.yAxis) {
-                      _crossHair.updateYAxisOnly(details.localFocalPoint.dy, rd);
-                    } else if (_crosshairAxisDrag == DragAxisType.xAxis) {
-                      _crossHair.updateXAxisOnly(details.localFocalPoint.dx, rd);
-                    }
-                    return;
-                  }
-
-                  final activeTrade = _activeTradeDrag;
-                  if (activeTrade != null && rd != null) {
-                    final tradeCtrl = widget.tradeOverlayController;
-                    if (tradeCtrl != null) {
-                      final clampedY = details.localFocalPoint.dy
-                          .clamp(rd.plotRect.top, rd.plotRect.bottom);
-                      final nextPrice = rd.viewport.priceForY(clampedY);
-                      tradeCtrl.dragTargetToPrice(
-                        activeTrade.kind,
-                        activeTrade.targetId,
-                        nextPrice,
-                      );
-                    }
-                    return;
-                  }
-
-                  final activeDrag = _activeDrawingDrag;
-                  if (activeDrag != null && rd != null) {
-                    final drawCtrl = widget.drawController!;
-                    final delta = prevFocal != null
-                        ? details.localFocalPoint - prevFocal
-                        : Offset.zero;
-
-                    if (activeDrag.part == DrawingHitPart.anchor &&
-                        activeDrag.anchorIndex != null) {
-                      _rawAnchorDragOffset += delta;
-                      final magnetMode =
-                          widget.drawingBuilderController?.magnetMode ??
-                              ChartMagnetMode.off;
-                      final resolved = ChartMagnetResolver.resolve(
-                        rawLocalOffset: _rawAnchorDragOffset,
-                        mapper: rd.mapper,
-                        mode: magnetMode,
-                        label: activeDrag
-                            .drawing.anchors[activeDrag.anchorIndex!].label,
-                      );
-                      drawCtrl.moveAnchor(
-                        id: activeDrag.drawing.id,
-                        anchorIndex: activeDrag.anchorIndex!,
-                        newAnchor: resolved.anchor,
-                      );
-                    } else if (delta != Offset.zero) {
-                      drawCtrl.translateDrawingByScreenDelta(
-                        id: activeDrag.drawing.id,
-                        deltaScreen: delta,
-                        mapper: rd.mapper,
-                      );
-                    }
-                    return;
-                  }
-
-                  if (widget.enablePinchZoom &&
-                      (details.scale - 1.0).abs() > 1e-3 &&
-                      details.pointerCount >= 2 &&
-                      _scaleStartSpacing > 0) {
-                    final targetSpacing = _scaleStartSpacing * details.scale;
-                    final factor = targetSpacing / widget.controller.barSpacing;
-                    widget.controller.zoomX(
-                      factor,
-                      plotRect: plotRect,
-                      focalX: details.localFocalPoint.dx,
-                    );
-                  } else if (prevFocal != null) {
-                    final delta = details.localFocalPoint - prevFocal;
-                    if (delta != Offset.zero &&
-                        (_activeDragRegion == DragAxisType.plot ||
-                            widget.enableAxisDragZoom)) {
-                      _axisDragZoom.applyDrag(
-                        region: _activeDragRegion,
-                        delta: delta,
-                        plotRect: plotRect,
-                      );
-                    }
-                  }
-                }
-                ..onEnd = (ScaleEndDetails details) {
-                  final endFocal = _lastFocalPoint;
-                  _lastFocalPoint = null;
-                  if (_freehandStrokeActive) {
-                    _freehandStrokeActive = false;
-                    widget.drawingBuilderController?.finishMultiPoint();
-                    return;
-                  }
-                  if (_twoPointDragActive) {
-                    final origin = _twoPointDragOrigin;
-                    final startedEmpty = _twoPointDragStartedEmpty;
-                    final rd = _latestDetails;
-                    _twoPointDragActive = false;
-                    _twoPointDragStartedEmpty = false;
-                    _twoPointDragOrigin = null;
-                    final commitPos = endFocal ?? origin;
-                    final shouldCommit = commitPos != null &&
-                        rd != null &&
-                        (!startedEmpty ||
-                            (origin != null &&
-                                (commitPos - origin).distance >= 6.0));
-                    if (shouldCommit) {
-                      final clamped = _clampToPlot(commitPos, rd.plotRect);
-                      widget.drawingBuilderController?.placePoint(clamped, rd);
-                    }
-                    return;
-                  }
-                  if (_touchDrawingCursorActive) {
-                    _touchDrawingCursorActive = false;
-                    return;
-                  }
-                  if (_crosshairAxisDrag != null) {
-                    _crosshairAxisDrag = null;
-                    return;
-                  }
-                  if (_activeDrawingDrag != null) {
-                    _activeDrawingDrag = null;
-                    widget.drawController?.endEditTransaction();
-                    return;
-                  }
-                  if (_activeTradeDrag != null) {
-                    final finished = _activeTradeDrag!;
-                    _activeTradeDrag = null;
-                    widget.tradeOverlayController?.endTargetDrag(
-                      finished.kind,
-                      finished.targetId,
-                    );
-                    return;
-                  }
-                  if (!_twoFingerHoldActive &&
-                      _activeDragRegion == DragAxisType.plot) {
-                    _axisDragZoom.startMomentumScroll(
-                      velocityPxPerSec: details.velocity.pixelsPerSecond.dx,
-                      plotWidth: _plotRect.width,
-                    );
-                  }
-                };
-            },
-          ),
-          TapGestureRecognizer:
-              GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
-            () => TapGestureRecognizer(),
-            (TapGestureRecognizer instance) {
-              instance
-                ..onTapDown = (TapDownDetails d) {
-                  _lastTapLocal = d.localPosition;
-                }
-                ..onTapUp = (TapUpDetails d) {
-                  _lastTapLocal = d.localPosition;
-                }
-                ..onTap = () {
-                  final rd = _latestDetails;
-                  final pos = _lastTapLocal;
-                  if (rd == null || pos == null) return;
-
-                  final builder = widget.drawingBuilderController;
-                  if (builder != null && builder.isBuilding) {
-                    if (!(builder.activeStrategy?.isFreehandStroke ?? false)) {
-                      final clamped = _clampToPlot(pos, rd.plotRect);
-                      builder.placePoint(clamped, rd);
-                      if (!builder.isBuilding &&
-                          !_hoveringNotifier.value &&
-                          !_touchCrosshairPinned) {
+                      ..onLongPressMoveUpdate = (LongPressMoveUpdateDetails d) {
+                        if (!_touchCrosshairPinned) return;
+                        final rd = _latestDetails;
+                        if (rd == null) return;
+                        final clamped = Offset(
+                          d.localPosition.dx.clamp(
+                            rd.plotRect.left,
+                            rd.plotRect.right,
+                          ),
+                          d.localPosition.dy.clamp(
+                            rd.plotRect.top,
+                            rd.plotRect.bottom,
+                          ),
+                        );
+                        _crossHair.updateFromLocalPosition(clamped, rd);
+                      }
+                      ..onLongPressEnd = (LongPressEndDetails d) {
+                        // Keep crosshair pinned after finger lift for end-label
+                        // X/Y scrubbing and `+` Super Alert / H-Line actions.
+                      };
+                  },
+                ),
+            TwoFingerHoldGestureRecognizer:
+                GestureRecognizerFactoryWithHandlers<
+                  TwoFingerHoldGestureRecognizer
+                >(
+                  () => TwoFingerHoldGestureRecognizer(
+                    holdDuration: widget.twoFingerHoldDuration,
+                  ),
+                  (TwoFingerHoldGestureRecognizer instance) {
+                    instance
+                      ..onHoldStart = (TwoFingerHoldDetails d) {
+                        _twoFingerHoldActive = true;
+                        final details = _latestDetails;
+                        if (details != null) {
+                          _crossHair.updateFromLocalPosition(
+                            d.localPosition,
+                            details,
+                          );
+                        }
+                      }
+                      ..onHoldUpdate = (TwoFingerHoldDetails d) {
+                        final details = _latestDetails;
+                        if (details != null) {
+                          _crossHair.updateFromLocalPosition(
+                            d.localPosition,
+                            details,
+                          );
+                        }
+                      }
+                      ..onHoldEnd = () {
+                        _twoFingerHoldActive = false;
                         _crossHair.hide();
-                      }
-                    }
-                    return;
-                  }
+                      };
+                  },
+                ),
+            ScaleGestureRecognizer:
+                GestureRecognizerFactoryWithHandlers<
+                  ScaleGestureRecognizer
+                >(() => ScaleGestureRecognizer(), (
+                  ScaleGestureRecognizer instance,
+                ) {
+                  instance
+                    ..onStart = (ScaleStartDetails details) {
+                      _axisDragZoom.cancelMomentumScroll();
+                      _scaleStartSpacing = widget.controller.barSpacing;
+                      _lastFocalPoint = details.localFocalPoint;
+                      _activeDrawingDrag = null;
+                      _crosshairAxisDrag = null;
+                      _freehandStrokeActive = false;
+                      _touchDrawingCursorActive = false;
+                      _twoPointDragActive = false;
+                      _twoPointDragOrigin = null;
+                      _activeTradeDrag = null;
 
-                  final quickCallback = widget.onQuickOrderRequested ??
-                      widget.tradeOverlayController?.onQuickOrderRequested;
-                  final quickRect = _crossHair.quickOrderButtonRect;
-                  if ((quickCallback != null ||
-                          widget.onCreateAlertAtPrice != null) &&
-                      _crossHair.isActive &&
-                      quickRect != null &&
-                      quickRect.inflate(8.0).contains(pos)) {
-                    final price = _crossHair.state.snappedPrice;
-                    if (widget.onCreateAlertAtPrice != null) {
-                      setState(() {
-                        _crosshairActionPos = pos;
-                        _crosshairActionPrice = price;
-                      });
-                    } else if (quickCallback != null) {
-                      final ltp = widget.controller.latestCandle?.close;
-                      final suggested = (ltp != null && price > ltp)
-                          ? TradeSide.sell
-                          : TradeSide.buy;
-                      quickCallback(price, suggested);
-                    }
-                    return;
-                  }
+                      final rd = _latestDetails;
+                      final builder = widget.drawingBuilderController;
+                      final drawCtrl = widget.drawController;
+                      final tradeCtrl = widget.tradeOverlayController;
+                      final dragOrigin =
+                          _pointerDownLocal ?? details.localFocalPoint;
 
-                  if (_crosshairAxisDrag != null || _crosshairAxisDragMoved) {
-                    _crosshairAxisDragMoved = false;
-                    return;
-                  }
-                  if (_touchCrosshairPinned) {
-                    setState(() {
-                      _touchCrosshairPinned = false;
-                      _crosshairActionPos = null;
-                    });
-                    _syncUserInteracting();
-                    _crossHair.hide();
-                    return;
-                  }
-
-                  final tradeCtrl = widget.tradeOverlayController;
-                  if (tradeCtrl != null && rd.plotRect.contains(pos)) {
-                    final tradeHit = tradeCtrl.hitTestAt(pos, rd);
-                    if (tradeHit != null) {
-                      if (tradeHit.kind == TradeOverlayTargetKind.orderCancel) {
-                        tradeCtrl.cancelOrder(tradeHit.targetId);
+                      if (_crosshairAxisDrag != null) {
                         return;
                       }
-                      if (tradeHit.kind ==
-                          TradeOverlayTargetKind.executionGroup) {
-                        tradeCtrl.selectExecutionGroup(tradeHit.executionGroup);
+                      if (rd != null &&
+                          builder != null &&
+                          builder.isBuilding &&
+                          (rd.plotRect.contains(dragOrigin) ||
+                              details.kind == PointerDeviceKind.touch)) {
+                        final strategy = builder.activeStrategy;
+                        if (strategy?.isFreehandStroke ?? false) {
+                          _freehandStrokeActive = true;
+                          builder.startFreehandStroke(dragOrigin, rd);
+                          return;
+                        }
+                        if (details.kind == PointerDeviceKind.touch &&
+                            (strategy?.requiredPointCount ?? 0) > 2 &&
+                            details.pointerCount == 1) {
+                          _touchDrawingCursorActive = true;
+                          final clamped = _clampToPlot(dragOrigin, rd.plotRect);
+                          _crossHair.updateFromLocalPosition(clamped, rd);
+                          builder.updatePreview(clamped, rd);
+                          return;
+                        }
+                        if (strategy?.requiredPointCount == 2 &&
+                            builder.draftAnchors.length < 2 &&
+                            details.pointerCount == 1) {
+                          _twoPointDragActive = true;
+                          _twoPointDragStartedEmpty =
+                              builder.draftAnchors.isEmpty;
+                          _twoPointDragOrigin = dragOrigin;
+                          if (_twoPointDragStartedEmpty) {
+                            builder.placePoint(dragOrigin, rd);
+                          }
+                          builder.updatePreview(details.localFocalPoint, rd);
+                          return;
+                        }
+                      }
+
+                      if (rd != null &&
+                          tradeCtrl != null &&
+                          details.pointerCount == 1 &&
+                          !(builder?.isBuilding ?? false) &&
+                          rd.plotRect.contains(dragOrigin)) {
+                        final tradeHit = tradeCtrl.hitTestAt(dragOrigin, rd);
+                        if (tradeHit != null &&
+                            (tradeHit.kind ==
+                                    TradeOverlayTargetKind.orderLine ||
+                                tradeHit.kind ==
+                                    TradeOverlayTargetKind.positionStopLoss ||
+                                tradeHit.kind ==
+                                    TradeOverlayTargetKind.positionTakeProfit ||
+                                tradeHit.kind ==
+                                    TradeOverlayTargetKind.alertLine)) {
+                          _activeTradeDrag = tradeHit;
+                          tradeCtrl.beginTargetDrag(
+                            tradeHit.kind,
+                            tradeHit.targetId,
+                          );
+                          return;
+                        }
+                      }
+
+                      if (rd != null &&
+                          drawCtrl != null &&
+                          details.pointerCount == 1 &&
+                          !(builder?.isBuilding ?? false) &&
+                          rd.plotRect.contains(dragOrigin)) {
+                        final hit = drawCtrl.hitTestAt(
+                          dragOrigin,
+                          rd.mapper,
+                          kind: details.kind ?? PointerDeviceKind.touch,
+                          ignoreLocked: true,
+                        );
+                        if (hit != null) {
+                          _activeDrawingDrag = hit;
+                          _rawAnchorDragOffset = dragOrigin;
+                          drawCtrl.selectDrawing(hit.drawing.id);
+                          drawCtrl.beginEditTransaction();
+                          return;
+                        }
+                      }
+
+                      _activeDragRegion = rd != null
+                          ? AxisDragZoomController.hitRegion(
+                              localPosition: details.localFocalPoint,
+                              plotRect: rd.plotRect,
+                              yAxisRect: rd.yAxisRect,
+                              xAxisRect: rd.xAxisRect,
+                            )
+                          : DragAxisType.plot;
+                    }
+                    ..onUpdate = (ScaleUpdateDetails details) {
+                      if (_twoFingerHoldActive) return;
+                      final rd = _latestDetails;
+                      final plotRect = _plotRect;
+                      final prevFocal = _lastFocalPoint;
+                      _lastFocalPoint = details.localFocalPoint;
+
+                      if (_freehandStrokeActive && rd != null) {
+                        widget.drawingBuilderController?.updatePreview(
+                          details.localFocalPoint,
+                          rd,
+                        );
                         return;
                       }
-                    } else if (tradeCtrl.selectedExecutionGroup != null) {
-                      tradeCtrl.selectExecutionGroup(null);
+
+                      if ((_twoPointDragActive || _touchDrawingCursorActive) &&
+                          rd != null) {
+                        final clamped = _clampToPlot(
+                          details.localFocalPoint,
+                          rd.plotRect,
+                        );
+                        _crossHair.updateFromLocalPosition(clamped, rd);
+                        widget.drawingBuilderController?.updatePreview(
+                          clamped,
+                          rd,
+                        );
+                        return;
+                      }
+
+                      if (_crosshairAxisDrag != null && rd != null) {
+                        if (_crosshairAxisDrag == DragAxisType.yAxis) {
+                          _crossHair.updateYAxisOnly(
+                            details.localFocalPoint.dy,
+                            rd,
+                          );
+                        } else if (_crosshairAxisDrag == DragAxisType.xAxis) {
+                          _crossHair.updateXAxisOnly(
+                            details.localFocalPoint.dx,
+                            rd,
+                          );
+                        }
+                        return;
+                      }
+
+                      final activeTrade = _activeTradeDrag;
+                      if (activeTrade != null && rd != null) {
+                        final tradeCtrl = widget.tradeOverlayController;
+                        if (tradeCtrl != null) {
+                          final clampedY = details.localFocalPoint.dy.clamp(
+                            rd.plotRect.top,
+                            rd.plotRect.bottom,
+                          );
+                          final nextPrice = rd.viewport.priceForY(clampedY);
+                          tradeCtrl.dragTargetToPrice(
+                            activeTrade.kind,
+                            activeTrade.targetId,
+                            nextPrice,
+                          );
+                        }
+                        return;
+                      }
+
+                      final activeDrag = _activeDrawingDrag;
+                      if (activeDrag != null && rd != null) {
+                        final drawCtrl = widget.drawController!;
+                        final delta = prevFocal != null
+                            ? details.localFocalPoint - prevFocal
+                            : Offset.zero;
+
+                        if (activeDrag.part == DrawingHitPart.anchor &&
+                            activeDrag.anchorIndex != null) {
+                          _rawAnchorDragOffset += delta;
+                          final magnetMode =
+                              widget.drawingBuilderController?.magnetMode ??
+                              ChartMagnetMode.off;
+                          final resolved = ChartMagnetResolver.resolve(
+                            rawLocalOffset: _rawAnchorDragOffset,
+                            mapper: rd.mapper,
+                            mode: magnetMode,
+                            label: activeDrag
+                                .drawing
+                                .anchors[activeDrag.anchorIndex!]
+                                .label,
+                          );
+                          drawCtrl.moveAnchor(
+                            id: activeDrag.drawing.id,
+                            anchorIndex: activeDrag.anchorIndex!,
+                            newAnchor: resolved.anchor,
+                          );
+                        } else if (delta != Offset.zero) {
+                          drawCtrl.translateDrawingByScreenDelta(
+                            id: activeDrag.drawing.id,
+                            deltaScreen: delta,
+                            mapper: rd.mapper,
+                          );
+                        }
+                        return;
+                      }
+
+                      if (widget.enablePinchZoom &&
+                          (details.scale - 1.0).abs() > 1e-3 &&
+                          details.pointerCount >= 2 &&
+                          _scaleStartSpacing > 0) {
+                        final targetSpacing =
+                            _scaleStartSpacing * details.scale;
+                        final factor =
+                            targetSpacing / widget.controller.barSpacing;
+                        widget.controller.zoomX(
+                          factor,
+                          plotRect: plotRect,
+                          focalX: details.localFocalPoint.dx,
+                        );
+                      } else if (prevFocal != null) {
+                        final delta = details.localFocalPoint - prevFocal;
+                        if (delta != Offset.zero &&
+                            (_activeDragRegion == DragAxisType.plot ||
+                                widget.enableAxisDragZoom)) {
+                          _axisDragZoom.applyDrag(
+                            region: _activeDragRegion,
+                            delta: delta,
+                            plotRect: plotRect,
+                          );
+                        }
+                      }
                     }
-                  }
+                    ..onEnd = (ScaleEndDetails details) {
+                      final endFocal = _lastFocalPoint;
+                      _lastFocalPoint = null;
+                      if (_freehandStrokeActive) {
+                        _freehandStrokeActive = false;
+                        widget.drawingBuilderController?.finishMultiPoint();
+                        return;
+                      }
+                      if (_twoPointDragActive) {
+                        final origin = _twoPointDragOrigin;
+                        final startedEmpty = _twoPointDragStartedEmpty;
+                        final rd = _latestDetails;
+                        _twoPointDragActive = false;
+                        _twoPointDragStartedEmpty = false;
+                        _twoPointDragOrigin = null;
+                        final commitPos = endFocal ?? origin;
+                        final shouldCommit =
+                            commitPos != null &&
+                            rd != null &&
+                            (!startedEmpty ||
+                                (origin != null &&
+                                    (commitPos - origin).distance >= 6.0));
+                        if (shouldCommit) {
+                          final clamped = _clampToPlot(commitPos, rd.plotRect);
+                          widget.drawingBuilderController?.placePoint(
+                            clamped,
+                            rd,
+                          );
+                        }
+                        return;
+                      }
+                      if (_touchDrawingCursorActive) {
+                        _touchDrawingCursorActive = false;
+                        return;
+                      }
+                      if (_crosshairAxisDrag != null) {
+                        _crosshairAxisDrag = null;
+                        return;
+                      }
+                      if (_activeDrawingDrag != null) {
+                        _activeDrawingDrag = null;
+                        widget.drawController?.endEditTransaction();
+                        return;
+                      }
+                      if (_activeTradeDrag != null) {
+                        final finished = _activeTradeDrag!;
+                        _activeTradeDrag = null;
+                        widget.tradeOverlayController?.endTargetDrag(
+                          finished.kind,
+                          finished.targetId,
+                        );
+                        return;
+                      }
+                      if (!_twoFingerHoldActive &&
+                          _activeDragRegion == DragAxisType.plot) {
+                        _axisDragZoom.startMomentumScroll(
+                          velocityPxPerSec: details.velocity.pixelsPerSecond.dx,
+                          plotWidth: _plotRect.width,
+                        );
+                      }
+                    };
+                }),
+            TapGestureRecognizer:
+                GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
+                  () => TapGestureRecognizer(),
+                  (TapGestureRecognizer instance) {
+                    instance
+                      ..onTapDown = (TapDownDetails d) {
+                        _lastTapLocal = d.localPosition;
+                      }
+                      ..onTapUp = (TapUpDetails d) {
+                        _lastTapLocal = d.localPosition;
+                      }
+                      ..onTap = () {
+                        final rd = _latestDetails;
+                        final pos = _lastTapLocal;
+                        if (rd == null || pos == null) return;
 
-                  final drawCtrl = widget.drawController;
-                  if (drawCtrl != null && rd.plotRect.contains(pos)) {
-                    final hit = drawCtrl.hitTestAt(pos, rd.mapper);
-                    drawCtrl.selectDrawing(hit?.drawing.id);
-                    if (hit != null) return;
-                  }
+                        final builder = widget.drawingBuilderController;
+                        if (builder != null && builder.isBuilding) {
+                          if (!(builder.activeStrategy?.isFreehandStroke ??
+                              false)) {
+                            final clamped = _clampToPlot(pos, rd.plotRect);
+                            builder.placePoint(clamped, rd);
+                            if (!builder.isBuilding &&
+                                !_hoveringNotifier.value &&
+                                !_touchCrosshairPinned) {
+                              _crossHair.hide();
+                            }
+                          }
+                          return;
+                        }
 
-                  final directTapEnabled = widget.enableTapAndTrade ||
-                      (tradeCtrl?.tapAndTradeEnabled ?? false);
-                  if (directTapEnabled &&
-                      quickCallback != null &&
-                      rd.plotRect.contains(pos)) {
-                    final price = rd.viewport.priceForY(pos.dy);
-                    final ltp = widget.controller.latestCandle?.close;
-                    final suggested = (ltp != null && price > ltp)
-                        ? TradeSide.sell
-                        : TradeSide.buy;
-                    quickCallback(price, suggested);
-                  }
-                };
-            },
-          ),
-          _GuardedDoubleTapGestureRecognizer:
-              GestureRecognizerFactoryWithHandlers<
-                  _GuardedDoubleTapGestureRecognizer>(
-            () => _GuardedDoubleTapGestureRecognizer(
-              shouldAllowPointer: (PointerDownEvent event) {
-                final builder = widget.drawingBuilderController;
-                if (builder != null && builder.isBuilding) {
-                  // Only MultiPointDrawingStepStrategy (Path) uses double-tap;
-                  // rejecting here lets TapGestureRecognizer place points with 0ms delay.
-                  return builder.activeStrategy is MultiPointDrawingStepStrategy &&
-                      !(builder.activeStrategy?.isFreehandStroke ?? false);
-                }
-                if (_touchCrosshairPinned) {
-                  return false;
-                }
-                final rd = _latestDetails;
-                final drawCtrl = widget.drawController;
-                if (rd != null &&
-                    drawCtrl != null &&
-                    rd.plotRect.contains(event.localPosition)) {
-                  final hit = drawCtrl.hitTestAt(
-                    event.localPosition,
-                    rd.mapper,
-                    kind: event.kind,
-                  );
-                  if (hit != null) return false;
-                }
-                return true;
-              },
-            ),
-            (_GuardedDoubleTapGestureRecognizer instance) {
-              instance
-                ..onDoubleTapDown = (TapDownDetails details) {
-                  _lastDoubleTapLocal = details.localPosition;
-                }
-                ..onDoubleTap = () {
-                  final rd = _latestDetails;
-                  final tapPos = _lastDoubleTapLocal;
-                  final builder = widget.drawingBuilderController;
+                        final quickCallback =
+                            widget.onQuickOrderRequested ??
+                            widget
+                                .tradeOverlayController
+                                ?.onQuickOrderRequested;
+                        final quickRect = _crossHair.quickOrderButtonRect;
+                        if ((quickCallback != null ||
+                                widget.onCreateAlertAtPrice != null) &&
+                            _crossHair.isActive &&
+                            quickRect != null &&
+                            quickRect.inflate(8.0).contains(pos)) {
+                          final price = _crossHair.state.snappedPrice;
+                          if (widget.onCreateAlertAtPrice != null) {
+                            setState(() {
+                              _crosshairActionPos = pos;
+                              _crosshairActionPrice = price;
+                            });
+                          } else if (quickCallback != null) {
+                            final ltp = widget.controller.latestCandle?.close;
+                            final suggested = (ltp != null && price > ltp)
+                                ? TradeSide.sell
+                                : TradeSide.buy;
+                            quickCallback(price, suggested);
+                          }
+                          return;
+                        }
 
-                  if (rd != null &&
-                      tapPos != null &&
-                      builder != null &&
-                      builder.isBuilding) {
-                    final strategy = builder.activeStrategy;
-                    if (strategy is MultiPointDrawingStepStrategy &&
-                        !strategy.isFreehandStroke) {
-                      builder.finishMultiPoint();
-                    } else if (!(strategy?.isFreehandStroke ?? false)) {
-                      // Treat rapid second tap during placement as placing the
-                      // next anchor rather than resetting the chart.
-                      builder.placePoint(tapPos, rd);
-                    }
-                    return;
-                  }
+                        if (_crosshairAxisDrag != null ||
+                            _crosshairAxisDragMoved) {
+                          _crosshairAxisDragMoved = false;
+                          return;
+                        }
+                        if (_touchCrosshairPinned) {
+                          setState(() {
+                            _touchCrosshairPinned = false;
+                            _crosshairActionPos = null;
+                          });
+                          _syncUserInteracting();
+                          _crossHair.hide();
+                          return;
+                        }
 
-                  if (widget.enableDoubleTapReset) {
-                    if (rd != null &&
-                        tapPos != null &&
-                        rd.yAxisRect.contains(tapPos)) {
-                      widget.controller.resetAutoScaleY();
-                    } else {
-                      widget.controller.resetView();
-                    }
-                  }
-                };
-            },
-          ),
-        },
-        child: chartStack,
-      ),
-    );
+                        final tradeCtrl = widget.tradeOverlayController;
+                        if (tradeCtrl != null && rd.plotRect.contains(pos)) {
+                          final tradeHit = tradeCtrl.hitTestAt(pos, rd);
+                          if (tradeHit != null) {
+                            if (tradeHit.kind ==
+                                TradeOverlayTargetKind.orderCancel) {
+                              tradeCtrl.cancelOrder(tradeHit.targetId);
+                              return;
+                            }
+                            if (tradeHit.kind ==
+                                TradeOverlayTargetKind.executionGroup) {
+                              tradeCtrl.selectExecutionGroup(
+                                tradeHit.executionGroup,
+                              );
+                              return;
+                            }
+                          } else if (tradeCtrl.selectedExecutionGroup != null) {
+                            tradeCtrl.selectExecutionGroup(null);
+                          }
+                        }
+
+                        final drawCtrl = widget.drawController;
+                        if (drawCtrl != null && rd.plotRect.contains(pos)) {
+                          final hit = drawCtrl.hitTestAt(pos, rd.mapper);
+                          drawCtrl.selectDrawing(hit?.drawing.id);
+                          if (hit != null) return;
+                        }
+
+                        final directTapEnabled =
+                            widget.enableTapAndTrade ||
+                            (tradeCtrl?.tapAndTradeEnabled ?? false);
+                        if (directTapEnabled &&
+                            quickCallback != null &&
+                            rd.plotRect.contains(pos)) {
+                          final price = rd.viewport.priceForY(pos.dy);
+                          final ltp = widget.controller.latestCandle?.close;
+                          final suggested = (ltp != null && price > ltp)
+                              ? TradeSide.sell
+                              : TradeSide.buy;
+                          quickCallback(price, suggested);
+                        }
+                      };
+                  },
+                ),
+            _GuardedDoubleTapGestureRecognizer:
+                GestureRecognizerFactoryWithHandlers<
+                  _GuardedDoubleTapGestureRecognizer
+                >(
+                  () => _GuardedDoubleTapGestureRecognizer(
+                    shouldAllowPointer: (PointerDownEvent event) {
+                      final builder = widget.drawingBuilderController;
+                      if (builder != null && builder.isBuilding) {
+                        // Only MultiPointDrawingStepStrategy (Path) uses double-tap;
+                        // rejecting here lets TapGestureRecognizer place points with 0ms delay.
+                        return builder.activeStrategy
+                                is MultiPointDrawingStepStrategy &&
+                            !(builder.activeStrategy?.isFreehandStroke ??
+                                false);
+                      }
+                      if (_touchCrosshairPinned) {
+                        return false;
+                      }
+                      final rd = _latestDetails;
+                      final drawCtrl = widget.drawController;
+                      if (rd != null &&
+                          drawCtrl != null &&
+                          rd.plotRect.contains(event.localPosition)) {
+                        final hit = drawCtrl.hitTestAt(
+                          event.localPosition,
+                          rd.mapper,
+                          kind: event.kind,
+                        );
+                        if (hit != null) return false;
+                      }
+                      return true;
+                    },
+                  ),
+                  (_GuardedDoubleTapGestureRecognizer instance) {
+                    instance
+                      ..onDoubleTapDown = (TapDownDetails details) {
+                        _lastDoubleTapLocal = details.localPosition;
+                      }
+                      ..onDoubleTap = () {
+                        final rd = _latestDetails;
+                        final tapPos = _lastDoubleTapLocal;
+                        final builder = widget.drawingBuilderController;
+
+                        if (rd != null &&
+                            tapPos != null &&
+                            builder != null &&
+                            builder.isBuilding) {
+                          final strategy = builder.activeStrategy;
+                          if (strategy is MultiPointDrawingStepStrategy &&
+                              !strategy.isFreehandStroke) {
+                            builder.finishMultiPoint();
+                          } else if (!(strategy?.isFreehandStroke ?? false)) {
+                            // Treat rapid second tap during placement as placing the
+                            // next anchor rather than resetting the chart.
+                            builder.placePoint(tapPos, rd);
+                          }
+                          return;
+                        }
+
+                        if (widget.enableDoubleTapReset) {
+                          if (rd != null &&
+                              tapPos != null &&
+                              rd.yAxisRect.contains(tapPos)) {
+                            widget.controller.resetAutoScaleY();
+                          } else {
+                            widget.controller.resetView();
+                          }
+                        }
+                      };
+                  },
+                ),
+          },
+          child: chartStack,
+        ),
+      );
     }
 
-    final hasExecCard = widget.showExecutionDetailsCard &&
+    final hasExecCard =
+        widget.showExecutionDetailsCard &&
         widget.tradeOverlayController != null;
     final hasNavPill = widget.enableGestures && widget.showFloatingNavPill;
     final hasLegend =
@@ -1438,7 +1495,8 @@ class _FintechCandleChartState extends State<FintechCandleChart>
                   right: yAxisW,
                   bottom: xAxisH,
                   child: Padding(
-                    padding: widget.legendPadding ??
+                    padding:
+                        widget.legendPadding ??
                         EdgeInsets.fromLTRB(
                           10,
                           widget.showInlineOhlc ? 26 : 8,
@@ -1589,8 +1647,7 @@ class _FintechCandleChartState extends State<FintechCandleChart>
                           },
                         ),
                       if (widget.extraContextMenuItems != null)
-                        for (final custom
-                            in widget.extraContextMenuItems!(
+                        for (final custom in widget.extraContextMenuItems!(
                           context,
                           _latestDetails,
                         ))
@@ -1608,10 +1665,7 @@ class _FintechCandleChartState extends State<FintechCandleChart>
                 ),
               if (_crosshairActionPos != null && _crosshairActionPrice != null)
                 Positioned(
-                  left: math.max(
-                    8.0,
-                    _crosshairActionPos!.dx - 220.0,
-                  ),
+                  left: math.max(8.0, _crosshairActionPos!.dx - 220.0),
                   top: _crosshairActionPos!.dy.clamp(
                     8.0,
                     math.max(8.0, maxH - 130.0),
@@ -1646,8 +1700,11 @@ class _FintechCandleChartState extends State<FintechCandleChart>
                             });
                             final ts = _crossHair.state.snappedTimeMs != 0
                                 ? _crossHair.state.snappedTimeMs
-                                : (widget.controller.latestCandle?.timestampMs ??
-                                    0);
+                                : (widget
+                                          .controller
+                                          .latestCandle
+                                          ?.timestampMs ??
+                                      0);
                             _crossHair.hide();
                             widget.drawController!.addDrawing(
                               ChartDrawingData(
@@ -1658,15 +1715,18 @@ class _FintechCandleChartState extends State<FintechCandleChart>
                                 anchors: <DrawingAnchorPoint>[
                                   DrawingAnchorPoint(timestampMs: ts, price: p),
                                 ],
-                                style: widget
-                                        .drawingBuilderController?.defaultStyle ??
+                                style:
+                                    widget
+                                        .drawingBuilderController
+                                        ?.defaultStyle ??
                                     const DrawingStyle(),
                               ),
                             );
                           },
                         ),
                       if ((widget.onQuickOrderRequested ??
-                              widget.tradeOverlayController
+                              widget
+                                  .tradeOverlayController
                                   ?.onQuickOrderRequested) !=
                           null)
                         _MenuEntry(
@@ -1681,7 +1741,8 @@ class _FintechCandleChartState extends State<FintechCandleChart>
                                 ? TradeSide.sell
                                 : TradeSide.buy;
                             (widget.onQuickOrderRequested ??
-                                widget.tradeOverlayController!
+                                widget
+                                    .tradeOverlayController!
                                     .onQuickOrderRequested!)(p, side);
                           },
                         ),

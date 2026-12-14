@@ -101,19 +101,21 @@ class CanvasSettingsPanel extends StatelessWidget {
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
-                  children: CandleChartType.values.map((CandleChartType t) {
-                    final selected = controller.chartType == t;
-                    return _SettingsChip(
-                      key: ValueKey<String>('chart_type_${t.name}'),
-                      label: _chartTypeLabel(t),
-                      selected: selected,
-                      accentColor: accentColor,
-                      surfaceColor: surfaceColor,
-                      borderColor: borderColor,
-                      foregroundColor: foregroundColor,
-                      onTap: () => controller.setChartType(t),
-                    );
-                  }).toList(growable: false),
+                  children: CandleChartType.values
+                      .map((CandleChartType t) {
+                        final selected = controller.chartType == t;
+                        return _SettingsChip(
+                          key: ValueKey<String>('chart_type_${t.name}'),
+                          label: _chartTypeLabel(t),
+                          selected: selected,
+                          accentColor: accentColor,
+                          surfaceColor: surfaceColor,
+                          borderColor: borderColor,
+                          foregroundColor: foregroundColor,
+                          onTap: () => controller.setChartType(t),
+                        );
+                      })
+                      .toList(growable: false),
                 ),
                 const SizedBox(height: 12),
                 _sectionLabel('Scale & Navigation'),
@@ -136,18 +138,20 @@ class CanvasSettingsPanel extends StatelessWidget {
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
-                  children: PriceScaleMode.values.map((PriceScaleMode m) {
-                    return _SettingsChip(
-                      key: ValueKey<String>('scale_mode_${m.name}'),
-                      label: m.shortLabel,
-                      selected: controller.priceScaleMode == m,
-                      accentColor: accentColor,
-                      surfaceColor: surfaceColor,
-                      borderColor: borderColor,
-                      foregroundColor: foregroundColor,
-                      onTap: () => controller.setPriceScaleMode(m),
-                    );
-                  }).toList(growable: false),
+                  children: PriceScaleMode.values
+                      .map((PriceScaleMode m) {
+                        return _SettingsChip(
+                          key: ValueKey<String>('scale_mode_${m.name}'),
+                          label: m.shortLabel,
+                          selected: controller.priceScaleMode == m,
+                          accentColor: accentColor,
+                          surfaceColor: surfaceColor,
+                          borderColor: borderColor,
+                          foregroundColor: foregroundColor,
+                          onTap: () => controller.setPriceScaleMode(m),
+                        );
+                      })
+                      .toList(growable: false),
                 ),
                 const SizedBox(height: 6),
                 _ToggleRow(

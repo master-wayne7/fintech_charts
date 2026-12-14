@@ -106,9 +106,11 @@ abstract final class CandleResampler {
       final offsetMs = marketHours.utcOffsetMinutes * 60000;
       final localMs = timestampMs + offsetMs;
       final localDt = DateTime.fromMillisecondsSinceEpoch(localMs, isUtc: true);
-      final localMidnightMs =
-          DateTime.utc(localDt.year, localDt.month, localDt.day)
-              .millisecondsSinceEpoch;
+      final localMidnightMs = DateTime.utc(
+        localDt.year,
+        localDt.month,
+        localDt.day,
+      ).millisecondsSinceEpoch;
       final sessionOpenLocalMs =
           localMidnightMs + marketHours.openMinutesFromMidnight * 60000;
       final sinceOpen = localMs - sessionOpenLocalMs;

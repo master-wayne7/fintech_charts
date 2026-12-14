@@ -4,18 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 List<Candle> _trendCandles() {
   const start = 1700000000000;
-  final closes = <double>[
-    100,
-    102,
-    105,
-    108,
-    111,
-    106,
-    103,
-    99,
-    101,
-    104,
-  ];
+  final closes = <double>[100, 102, 105, 108, 111, 106, 103, 99, 101, 104];
   return List<Candle>.generate(closes.length, (i) {
     final open = i == 0 ? 99.0 : closes[i - 1];
     final close = closes[i];
@@ -75,8 +64,9 @@ void main() {
   });
 
   group('All 7 CandleChartType rendering', () {
-    testWidgets('switches and paints every chart type cleanly',
-        (WidgetTester tester) async {
+    testWidgets('switches and paints every chart type cleanly', (
+      WidgetTester tester,
+    ) async {
       final controller = CandleChartController(initialCandles: _trendCandles());
 
       await tester.pumpWidget(

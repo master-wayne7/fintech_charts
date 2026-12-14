@@ -19,7 +19,7 @@ class TradeExecutionDetailsCard extends StatelessWidget {
     this.sellColor = const Color(0xFFEF4444),
   });
 
-  /// Trading overlay controller providing [selectedExecutionGroup].
+  /// Trading overlay controller providing `selectedExecutionGroup`.
   final TradeOverlayController tradeController;
 
   /// Price formatting precision.

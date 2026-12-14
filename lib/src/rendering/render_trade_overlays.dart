@@ -86,10 +86,13 @@ class TradeOverlaysRenderObject extends RenderBox {
   /// Supplies latest chart geometry.
   CandleChartRenderDetails? Function() detailsProvider;
 
-  final ChartTextPainterCache _textCache = ChartTextPainterCache(maxEntries: 96);
+  final ChartTextPainterCache _textCache = ChartTextPainterCache(
+    maxEntries: 96,
+  );
 
   void _onChartChanged() {
-    final hasAnyOverlay = _tradeController.basketLegs.isNotEmpty ||
+    final hasAnyOverlay =
+        _tradeController.basketLegs.isNotEmpty ||
         (_tradeController.showAlerts && _tradeController.alerts.isNotEmpty) ||
         (_tradeController.showPositions &&
             _tradeController.positions.isNotEmpty) ||
@@ -333,7 +336,9 @@ class TradeOverlaysRenderObject extends RenderBox {
               fontSize: 10,
               fontWeight: FontWeight.w600,
             ),
-            backgroundColor: pnl >= 0 ? _theme.bullishColor : _theme.bearishColor,
+            backgroundColor: pnl >= 0
+                ? _theme.bullishColor
+                : _theme.bearishColor,
             clampInsideBounds: plotRect,
           );
         }
@@ -349,7 +354,8 @@ class TradeOverlaysRenderObject extends RenderBox {
         );
         if (y < plotRect.top - 14 || y > plotRect.bottom + 14) continue;
 
-        final color = order.color ??
+        final color =
+            order.color ??
             (order.side == TradeSide.buy
                 ? _theme.bullishColor
                 : _theme.bearishColor);
@@ -381,7 +387,10 @@ class TradeOverlaysRenderObject extends RenderBox {
           plotRect.right - pillW - 10.0,
         );
         final double pillTop = (y - pillH * 0.5)
-            .clamp(plotRect.top + 2.0, math.max(plotRect.top + 2.0, plotRect.bottom - pillH - 2.0))
+            .clamp(
+              plotRect.top + 2.0,
+              math.max(plotRect.top + 2.0, plotRect.bottom - pillH - 2.0),
+            )
             .toDouble();
 
         final pillRect = Rect.fromLTWH(pillLeft, pillTop, pillW, pillH);
@@ -416,7 +425,8 @@ class TradeOverlaysRenderObject extends RenderBox {
     }
 
     // 5. Grouped Trade Execution Markers
-    if (_tradeController.showExecutions && _tradeController.executions.isNotEmpty) {
+    if (_tradeController.showExecutions &&
+        _tradeController.executions.isNotEmpty) {
       final groups = TradeExecutionGrouping.groupByBar(
         executions: _tradeController.executions,
         candles: details.mapper.candles,
@@ -430,7 +440,8 @@ class TradeOverlaysRenderObject extends RenderBox {
         if (x < plotRect.left - 12 || x > plotRect.right + 12) continue;
 
         final isBuy = g.side == TradeSide.buy;
-        final candle = (g.barIndex >= 0 && g.barIndex < details.mapper.candles.length)
+        final candle =
+            (g.barIndex >= 0 && g.barIndex < details.mapper.candles.length)
             ? details.mapper.candles[g.barIndex]
             : null;
         final anchorPrice = candle != null

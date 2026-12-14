@@ -157,138 +157,138 @@ void main() {
   });
 
   group('Incremental O(1) Indicator Updates (All 25 Indicators)', () {
-    test(
-      'IndicatorController updates all 25 indicators incrementally bit-for-bit identically to full compute()',
-      () {
-        final baseCandles = _makeRealisticCandles(120);
-        final chartCtrl = CandleChartController(
-          initialCandles: baseCandles,
-          timeframe: Timeframe.m5,
+    test('IndicatorController updates all 25 indicators incrementally bit-for-bit identically to full compute()', () {
+      final baseCandles = _makeRealisticCandles(120);
+      final chartCtrl = CandleChartController(
+        initialCandles: baseCandles,
+        timeframe: Timeframe.m5,
+      );
+      final indCtrl = IndicatorController(
+        chartController: chartCtrl,
+        initialIndicators: <IndicatorInstanceConfig>[
+          for (final type in IndicatorType.values)
+            IndicatorInstanceConfig.defaults(type, id: 'id_${type.name}'),
+        ],
+      );
+
+      final prevOnError = FlutterError.onError;
+      FlutterError.onError = (FlutterErrorDetails details) {
+        fail(
+          'Caught FlutterError: ${details.exceptionAsString()}\n${details.stack}',
         );
-        final indCtrl = IndicatorController(
-          chartController: chartCtrl,
-          initialIndicators: <IndicatorInstanceConfig>[
-            for (final type in IndicatorType.values)
-              IndicatorInstanceConfig.defaults(type, id: 'id_${type.name}'),
-          ],
+      };
+      addTearDown(() => FlutterError.onError = prevOnError);
+
+      expect(indCtrl.fullRecomputeCount, 1);
+      expect(indCtrl.incrementalUpdateCount, 0);
+
+      // 1. Perform 3 intra-bar live price & volume mutations.
+      for (var step = 1; step <= 3; step++) {
+        final tail = chartCtrl.candles.last;
+        chartCtrl.appendOrUpdateLiveCandle(
+          tail.copyWith(
+            high: tail.high + 0.75 * step,
+            low: tail.low - 0.5,
+            close: tail.close + (step.isEven ? -1.4 : 2.1),
+            volume: tail.volume + 300.0 * step,
+          ),
+        );
+        expect(
+          indCtrl.incrementalUpdateCount,
+          step,
+          reason:
+              'step $step failed incremental: full=${indCtrl.fullRecomputeCount}',
+        );
+      }
+
+      // 2. Append 3 new bars.
+      for (var bar = 1; bar <= 3; bar++) {
+        final tail = chartCtrl.candles.last;
+        chartCtrl.appendOrUpdateLiveCandle(
+          Candle(
+            timestampMs: tail.timestampMs + Timeframe.m5.durationMs,
+            open: tail.close,
+            high: tail.close + 4.2,
+            low: tail.close - 2.1,
+            close: tail.close + (bar.isOdd ? 2.8 : -1.9),
+            volume: 1450.0 + bar * 210.0,
+          ),
+        );
+        expect(
+          indCtrl.incrementalUpdateCount,
+          3 + bar,
+          reason:
+              'append $bar failed incremental: full=${indCtrl.fullRecomputeCount}, '
+              'inc=${indCtrl.incrementalUpdateCount}, count=${chartCtrl.candleCount}, '
+              'lastTs=${chartCtrl.candles.last.timestampMs}, '
+              'outputs=${indCtrl.outputFor("id_sma")?.series.first.values.length}',
+        );
+      }
+
+      expect(indCtrl.fullRecomputeCount, 1);
+      expect(indCtrl.incrementalUpdateCount, 6);
+
+      // Verify EVERY indicator's series and horizontal levels match full compute()!
+      final finalCandles = chartCtrl.displayCandles;
+      for (final cfg in indCtrl.configs) {
+        final incremental = indCtrl.outputFor(cfg.id)!;
+        final expected = IndicatorCalculator.compute(
+          config: cfg,
+          candles: finalCandles,
         );
 
-        final prevOnError = FlutterError.onError;
-        FlutterError.onError = (FlutterErrorDetails details) {
-          fail('Caught FlutterError: ${details.exceptionAsString()}\n${details.stack}');
-        };
-        addTearDown(() => FlutterError.onError = prevOnError);
-
-        expect(indCtrl.fullRecomputeCount, 1);
-        expect(indCtrl.incrementalUpdateCount, 0);
-
-        // 1. Perform 3 intra-bar live price & volume mutations.
-        for (var step = 1; step <= 3; step++) {
-          final tail = chartCtrl.candles.last;
-          chartCtrl.appendOrUpdateLiveCandle(
-            tail.copyWith(
-              high: tail.high + 0.75 * step,
-              low: tail.low - 0.5,
-              close: tail.close + (step.isEven ? -1.4 : 2.1),
-              volume: tail.volume + 300.0 * step,
-            ),
-          );
+        expect(
+          incremental.series.length,
+          expected.series.length,
+          reason: '${cfg.type.name} series length mismatch',
+        );
+        for (var s = 0; s < expected.series.length; s++) {
+          final incVals = incremental.series[s].values;
+          final expVals = expected.series[s].values;
           expect(
-            indCtrl.incrementalUpdateCount,
-            step,
-            reason: 'step $step failed incremental: full=${indCtrl.fullRecomputeCount}',
+            incVals.length,
+            expVals.length,
+            reason: '${cfg.type.name} series[$s] length mismatch',
           );
-        }
-
-        // 2. Append 3 new bars.
-        for (var bar = 1; bar <= 3; bar++) {
-          final tail = chartCtrl.candles.last;
-          chartCtrl.appendOrUpdateLiveCandle(
-            Candle(
-              timestampMs: tail.timestampMs + Timeframe.m5.durationMs,
-              open: tail.close,
-              high: tail.close + 4.2,
-              low: tail.close - 2.1,
-              close: tail.close + (bar.isOdd ? 2.8 : -1.9),
-              volume: 1450.0 + bar * 210.0,
-            ),
-          );
-          expect(
-            indCtrl.incrementalUpdateCount,
-            3 + bar,
-            reason:
-                'append $bar failed incremental: full=${indCtrl.fullRecomputeCount}, '
-                'inc=${indCtrl.incrementalUpdateCount}, count=${chartCtrl.candleCount}, '
-                'lastTs=${chartCtrl.candles.last.timestampMs}, '
-                'outputs=${indCtrl.outputFor("id_sma")?.series.first.values.length}',
-          );
-        }
-
-        expect(indCtrl.fullRecomputeCount, 1);
-        expect(indCtrl.incrementalUpdateCount, 6);
-
-        // Verify EVERY indicator's series and horizontal levels match full compute()!
-        final finalCandles = chartCtrl.displayCandles;
-        for (final cfg in indCtrl.configs) {
-          final incremental = indCtrl.outputFor(cfg.id)!;
-          final expected = IndicatorCalculator.compute(
-            config: cfg,
-            candles: finalCandles,
-          );
-
-          expect(
-            incremental.series.length,
-            expected.series.length,
-            reason: '${cfg.type.name} series length mismatch',
-          );
-          for (var s = 0; s < expected.series.length; s++) {
-            final incVals = incremental.series[s].values;
-            final expVals = expected.series[s].values;
-            expect(
-              incVals.length,
-              expVals.length,
-              reason: '${cfg.type.name} series[$s] length mismatch',
-            );
-            for (var i = 0; i < expVals.length; i++) {
-              if (expVals[i] == null) {
-                expect(
-                  incVals[i],
-                  isNull,
-                  reason: '${cfg.type.name} series[$s][$i] expected null',
-                );
-              } else {
-                expect(
-                  incVals[i],
-                  isNotNull,
-                  reason: '${cfg.type.name} series[$s][$i] expected non-null',
-                );
-                expect(
-                  incVals[i]!,
-                  closeTo(expVals[i]!, 1e-8),
-                  reason: '${cfg.type.name} series[$s][$i] value mismatch',
-                );
-              }
+          for (var i = 0; i < expVals.length; i++) {
+            if (expVals[i] == null) {
+              expect(
+                incVals[i],
+                isNull,
+                reason: '${cfg.type.name} series[$s][$i] expected null',
+              );
+            } else {
+              expect(
+                incVals[i],
+                isNotNull,
+                reason: '${cfg.type.name} series[$s][$i] expected non-null',
+              );
+              expect(
+                incVals[i]!,
+                closeTo(expVals[i]!, 1e-8),
+                reason: '${cfg.type.name} series[$s][$i] value mismatch',
+              );
             }
           }
-
-          expect(
-            incremental.levels.length,
-            expected.levels.length,
-            reason: '${cfg.type.name} levels length mismatch',
-          );
-          for (var l = 0; l < expected.levels.length; l++) {
-            expect(
-              incremental.levels[l].value,
-              closeTo(expected.levels[l].value, 1e-8),
-              reason: '${cfg.type.name} level[$l] mismatch',
-            );
-          }
         }
 
-        indCtrl.dispose();
-        chartCtrl.dispose();
-      },
-    );
+        expect(
+          incremental.levels.length,
+          expected.levels.length,
+          reason: '${cfg.type.name} levels length mismatch',
+        );
+        for (var l = 0; l < expected.levels.length; l++) {
+          expect(
+            incremental.levels[l].value,
+            closeTo(expected.levels[l].value, 1e-8),
+            reason: '${cfg.type.name} level[$l] mismatch',
+          );
+        }
+      }
+
+      indCtrl.dispose();
+      chartCtrl.dispose();
+    });
   });
 
   group('Broker tickSize Snapping & Trade Line Drag Lifecycle', () {
@@ -332,7 +332,8 @@ void main() {
               price: 100.0,
             ),
           ],
-          onDragStart: (kind, id, price) => events.add('start:$id:${price.toStringAsFixed(2)}'),
+          onDragStart: (kind, id, price) =>
+              events.add('start:$id:${price.toStringAsFixed(2)}'),
           onDragUpdate: (kind, id, price) {
             lastUpdatedPrice = price;
             if (!events.contains('update')) events.add('update');

@@ -164,8 +164,9 @@ class _ScriptVm {
         final pos = _openPos;
         if (pos != null) {
           final delta = c.close - pos.entryPrice;
-          unrealized =
-              pos.side == TradeSide.buy ? delta * pos.quantity : -delta * pos.quantity;
+          unrealized = pos.side == TradeSide.buy
+              ? delta * pos.quantity
+              : -delta * pos.quantity;
         }
         _equityCurve.add(_initialCapital + _realizedCash + unrealized);
       }
@@ -428,7 +429,8 @@ class _ScriptVm {
         final plotId = 'plot_${call.line}_${call.column}';
         final track = _plots.putIfAbsent(plotId, () {
           _plotOrder.add(plotId);
-          final title = _arg(call, bar, 1, 'title')?.toString() ??
+          final title =
+              _arg(call, bar, 1, 'title')?.toString() ??
               'Plot ${_plotOrder.length}';
           final colorArg = _arg(call, bar, 2, 'color');
           final color = colorArg is Color
@@ -440,8 +442,9 @@ class _ScriptVm {
                   Color(0xFF10B981),
                 ][(_plotOrder.length - 1) % 4];
           final widthArg = _arg(call, bar, 3, 'linewidth');
-          final width =
-              widthArg is num && widthArg > 0 ? widthArg.toDouble() : 1.5;
+          final width = widthArg is num && widthArg > 0
+              ? widthArg.toDouble()
+              : 1.5;
           final styleArg = _arg(call, bar, 4, 'style');
           final style = styleArg is IndicatorPlotStyle
               ? styleArg
@@ -465,8 +468,7 @@ class _ScriptVm {
           final price = _toDouble(_arg(call, bar, 0, 'price', 0.0));
           final title = _arg(call, bar, 1, 'title')?.toString();
           final colorArg = _arg(call, bar, 2, 'color');
-          final color =
-              colorArg is Color ? colorArg : const Color(0xFF64748B);
+          final color = colorArg is Color ? colorArg : const Color(0xFF64748B);
           _levels[levelId] = IndicatorHorizontalLevel(
             value: price.isFinite ? price : 0.0,
             color: color,
@@ -508,7 +510,9 @@ class _ScriptVm {
         final when = _toBool(_arg(call, bar, 3, 'when', true));
         if (!when) return null;
         final qtyArg = _arg(call, bar, 2, 'qty');
-        final qty = qtyArg is num && qtyArg > 0 ? qtyArg.toDouble() : _defaultQty;
+        final qty = qtyArg is num && qtyArg > 0
+            ? qtyArg.toDouble()
+            : _defaultQty;
         _enterPosition(
           entryId: id,
           side: isLong ? TradeSide.buy : TradeSide.sell,
@@ -531,7 +535,11 @@ class _ScriptVm {
         _isStrategy = true;
         final when = _toBool(_arg(call, bar, 0, 'when', true));
         if (when && _openPos != null) {
-          _closePosition(bar: bar, price: candles[bar].close, reason: 'close_all');
+          _closePosition(
+            bar: bar,
+            price: candles[bar].close,
+            reason: 'close_all',
+          );
         }
         return null;
 
@@ -541,7 +549,9 @@ class _ScriptVm {
         final fromEntry = _arg(call, bar, 1, 'from_entry')?.toString();
         final pos = _openPos;
         if (pos == null) return null;
-        if (fromEntry != null && fromEntry.isNotEmpty && pos.entryId != fromEntry) {
+        if (fromEntry != null &&
+            fromEntry.isNotEmpty &&
+            pos.entryId != fromEntry) {
           return null;
         }
         final stopArg = _arg(call, bar, -1, 'stop');
@@ -606,11 +616,11 @@ class _ScriptVm {
         return null;
 
       case 'input' ||
-            'input.int' ||
-            'input.float' ||
-            'input.source' ||
-            'input.bool' ||
-            'input.string':
+          'input.int' ||
+          'input.float' ||
+          'input.source' ||
+          'input.bool' ||
+          'input.string':
         return _arg(call, bar, 0, 'defval');
 
       case 'abs' || 'math.abs':
@@ -619,10 +629,9 @@ class _ScriptVm {
         final x = _toDouble(_arg(call, bar, 0));
         return x >= 0 && x.isFinite ? math.sqrt(x) : double.nan;
       case 'pow' || 'math.pow':
-        return math.pow(
-          _toDouble(_arg(call, bar, 0)),
-          _toDouble(_arg(call, bar, 1)),
-        ).toDouble();
+        return math
+            .pow(_toDouble(_arg(call, bar, 0)), _toDouble(_arg(call, bar, 1)))
+            .toDouble();
       case 'floor' || 'math.floor':
         final x = _toDouble(_arg(call, bar, 0));
         return x.isFinite ? x.floorToDouble() : double.nan;
@@ -893,11 +902,7 @@ class _ScriptVm {
     );
   }
 
-  double _taChange(
-    ScriptCallExpr call,
-    int bar, {
-    int fallbackLen = 1,
-  }) {
+  double _taChange(ScriptCallExpr call, int bar, {int fallbackLen = 1}) {
     final st = _stateFor(call);
     final val = _toDouble(_arg(call, bar, 0, 'source'));
     final len = _lenArg(call, bar, 1, fallbackLen);
@@ -990,8 +995,9 @@ class _ScriptVm {
     if (pos == null) return;
     final c = candles[bar];
     final delta = price - pos.entryPrice;
-    final rawPnl =
-        pos.side == TradeSide.buy ? delta * pos.quantity : -delta * pos.quantity;
+    final rawPnl = pos.side == TradeSide.buy
+        ? delta * pos.quantity
+        : -delta * pos.quantity;
     final notional = (pos.entryPrice + price) * pos.quantity;
     final commission = notional * (_commissionPct / 100.0);
     final netPnl = rawPnl - commission;
@@ -1030,11 +1036,11 @@ class _ScriptVm {
   }
 
   BacktestReport _buildReport() {
-    final finalEq =
-        _equityCurve.isEmpty ? _initialCapital : _equityCurve.last;
+    final finalEq = _equityCurve.isEmpty ? _initialCapital : _equityCurve.last;
     final netProfit = finalEq - _initialCapital;
-    final netProfitPct =
-        _initialCapital > 0 ? (netProfit / _initialCapital) * 100.0 : 0.0;
+    final netProfitPct = _initialCapital > 0
+        ? (netProfit / _initialCapital) * 100.0
+        : 0.0;
 
     var grossProfit = 0.0;
     var grossLoss = 0.0;

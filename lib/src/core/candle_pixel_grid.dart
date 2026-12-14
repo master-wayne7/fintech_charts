@@ -46,7 +46,10 @@ abstract final class CandlePixelGrid {
     double strokeWidth = 1.0,
   }) {
     if (devicePixelRatio <= 0) return logicalCoord;
-    final physicalStroke = (strokeWidth * devicePixelRatio).round().clamp(1, 100);
+    final physicalStroke = (strokeWidth * devicePixelRatio).round().clamp(
+      1,
+      100,
+    );
     if (physicalStroke.isOdd) {
       return ((logicalCoord * devicePixelRatio).floorToDouble() + 0.5) /
           devicePixelRatio;
@@ -76,14 +79,8 @@ abstract final class CandlePixelGrid {
     final snappedSpacing = rawPhysicalSlot / dpr;
     final gapWidth = math.max(0.0, snappedSpacing - candleWidth);
 
-    final targetPhysicalWick = math.max(
-      (minWickWidth * dpr).round(),
-      1,
-    );
-    final wickWidth = math.min(
-      candleWidth,
-      targetPhysicalWick / dpr,
-    );
+    final targetPhysicalWick = math.max((minWickWidth * dpr).round(), 1);
+    final wickWidth = math.min(candleWidth, targetPhysicalWick / dpr);
 
     return CandlePixelLayout(
       barSpacing: safeSpacing,

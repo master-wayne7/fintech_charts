@@ -16,6 +16,7 @@ import 'drawing_paint_utils.dart';
 abstract final class RangePositionVwapPainter {
   static final Map<String, _CachedVwap> _vwapCache = <String, _CachedVwap>{};
   static const int _maxVwapCacheEntries = 32;
+
   /// Paints [drawing] if it is a measurement, range, position, or VWAP tool.
   static void paint({
     required Canvas canvas,
@@ -32,9 +33,9 @@ abstract final class RangePositionVwapPainter {
 
     switch (drawing.type) {
       case DrawingType.measure ||
-            DrawingType.priceRange ||
-            DrawingType.dateRange ||
-            DrawingType.datePriceRange:
+          DrawingType.priceRange ||
+          DrawingType.dateRange ||
+          DrawingType.datePriceRange:
         if (pts.length < 2) return;
         _paintRange(
           canvas: canvas,
@@ -345,7 +346,8 @@ abstract final class RangePositionVwapPainter {
       if (!x.isFinite) continue;
       if (x < minX) {
         // Keep the rightmost point immediately before plotRect so line enters smoothly.
-        final hasNextInside = i + 1 < series.length &&
+        final hasNextInside =
+            i + 1 < series.length &&
             mapper.xOffsetByTime(series[i + 1].timestampMs) >= minX;
         if (!hasNextInside) continue;
       }

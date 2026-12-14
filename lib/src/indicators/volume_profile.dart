@@ -53,10 +53,10 @@ class VolumeProfileResult {
   /// Price midpoint of the Point of Control bin.
   final double pocPrice;
 
-  /// Value Area High price boundary covering [valueAreaFraction] around POC.
+  /// Value Area High price boundary covering `valueAreaFraction` around POC.
   final double vahPrice;
 
-  /// Value Area Low price boundary covering [valueAreaFraction] around POC.
+  /// Value Area Low price boundary covering `valueAreaFraction` around POC.
   final double valPrice;
 
   /// Highest bucket total volume across [bins].
@@ -79,7 +79,10 @@ abstract final class VolumeProfileCalculator {
   }) {
     if (candles.isEmpty || binCount < 2) return null;
     final start = firstIndex.clamp(0, candles.length - 1);
-    final end = (lastIndex ?? (candles.length - 1)).clamp(start, candles.length - 1);
+    final end = (lastIndex ?? (candles.length - 1)).clamp(
+      start,
+      candles.length - 1,
+    );
 
     var minLow = double.infinity;
     var maxHigh = double.negativeInfinity;
@@ -145,15 +148,15 @@ abstract final class VolumeProfileCalculator {
         continue;
       }
 
-      final firstBin =
-          ((c.low - minLow) / step).floor().clamp(0, binCount - 1);
-      final lastBin =
-          ((c.high - minLow) / step).floor().clamp(0, binCount - 1);
+      final firstBin = ((c.low - minLow) / step).floor().clamp(0, binCount - 1);
+      final lastBin = ((c.high - minLow) / step).floor().clamp(0, binCount - 1);
       for (var b = firstBin; b <= lastBin; b++) {
         final binLo = minLow + b * step;
         final binHi = binLo + step;
-        final overlap =
-            math.max(0.0, math.min(c.high, binHi) - math.max(c.low, binLo));
+        final overlap = math.max(
+          0.0,
+          math.min(c.high, binHi) - math.max(c.low, binLo),
+        );
         final share = (overlap / candleSpan).clamp(0.0, 1.0) * c.volume;
         if (isBull) {
           buyVols[b] += share;
@@ -194,7 +197,9 @@ abstract final class VolumeProfileCalculator {
     var accum = bins[pocIdx].totalVolume;
 
     while (accum < targetVol && (loIdx > 0 || hiIdx < bins.length - 1)) {
-      final upperVol = hiIdx < bins.length - 1 ? bins[hiIdx + 1].totalVolume : -1.0;
+      final upperVol = hiIdx < bins.length - 1
+          ? bins[hiIdx + 1].totalVolume
+          : -1.0;
       final lowerVol = loIdx > 0 ? bins[loIdx - 1].totalVolume : -1.0;
       if (upperVol >= lowerVol && hiIdx < bins.length - 1) {
         hiIdx++;

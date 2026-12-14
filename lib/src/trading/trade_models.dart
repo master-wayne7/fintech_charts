@@ -3,17 +3,10 @@ import 'dart:ui';
 import '../models/candle.dart';
 
 /// Order/position direction.
-enum TradeSide {
-  buy,
-  sell,
-}
+enum TradeSide { buy, sell }
 
 /// Price comparison rule for a [ChartPriceAlert].
-enum AlertCondition {
-  crossing,
-  above,
-  below,
-}
+enum AlertCondition { crossing, above, below }
 
 /// Open or pending order rendered as an interactive horizontal chart marker.
 class ChartTradeOrder {
@@ -154,10 +147,12 @@ class ChartTradePosition {
       side: side ?? this.side,
       quantity: quantity ?? this.quantity,
       averagePrice: averagePrice ?? this.averagePrice,
-      stopLossPrice:
-          clearStopLoss ? null : (stopLossPrice ?? this.stopLossPrice),
-      takeProfitPrice:
-          clearTakeProfit ? null : (takeProfitPrice ?? this.takeProfitPrice),
+      stopLossPrice: clearStopLoss
+          ? null
+          : (stopLossPrice ?? this.stopLossPrice),
+      takeProfitPrice: clearTakeProfit
+          ? null
+          : (takeProfitPrice ?? this.takeProfitPrice),
       trailingStopDistance: clearTrailingStop
           ? null
           : (trailingStopDistance ?? this.trailingStopDistance),

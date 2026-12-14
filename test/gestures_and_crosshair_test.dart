@@ -61,30 +61,36 @@ void main() {
       controller.dispose();
     });
 
-    test('CrosshairSyncController enforces active driver ownership on clear', () {
-      final sync = CrosshairSyncController();
-      final ownerA = Object();
-      final ownerB = Object();
+    test(
+      'CrosshairSyncController enforces active driver ownership on clear',
+      () {
+        final sync = CrosshairSyncController();
+        final ownerA = Object();
+        final ownerB = Object();
 
-      sync.publish(owner: ownerA, timestampMs: 123456, price: 99.5);
-      expect(sync.isActive, isTrue);
-      expect(sync.timestampMs, 123456);
+        sync.publish(owner: ownerA, timestampMs: 123456, price: 99.5);
+        expect(sync.isActive, isTrue);
+        expect(sync.timestampMs, 123456);
 
-      // Non-driver cannot clear ownerA's session.
-      sync.clear(owner: ownerB);
-      expect(sync.isActive, isTrue);
+        // Non-driver cannot clear ownerA's session.
+        sync.clear(owner: ownerB);
+        expect(sync.isActive, isTrue);
 
-      sync.clear(owner: ownerA);
-      expect(sync.isActive, isFalse);
+        sync.clear(owner: ownerA);
+        expect(sync.isActive, isFalse);
 
-      sync.dispose();
-    });
+        sync.dispose();
+      },
+    );
   });
 
   group('FintechCandleChart Stage 2 Interactions', () {
-    testWidgets('hover activates crosshair & inline OHLC; exit hides it',
-        (WidgetTester tester) async {
-      final controller = CandleChartController(initialCandles: _sampleCandles(50));
+    testWidgets('hover activates crosshair & inline OHLC; exit hides it', (
+      WidgetTester tester,
+    ) async {
+      final controller = CandleChartController(
+        initialCandles: _sampleCandles(50),
+      );
       final crossHair = CrossHairController();
 
       await tester.pumpWidget(
@@ -127,97 +133,106 @@ void main() {
       controller.dispose();
     });
 
-    testWidgets('Y-axis drag scales price manually and double-tap restores autoScaleY',
-        (WidgetTester tester) async {
-      final controller = CandleChartController(initialCandles: _sampleCandles(50));
-      CandleChartRenderDetails? details;
+    testWidgets(
+      'Y-axis drag scales price manually and double-tap restores autoScaleY',
+      (WidgetTester tester) async {
+        final controller = CandleChartController(
+          initialCandles: _sampleCandles(50),
+        );
+        CandleChartRenderDetails? details;
 
-      await tester.pumpWidget(
-        Directionality(
-          textDirection: TextDirection.ltr,
-          child: Center(
-            child: SizedBox(
-              width: 500,
-              height: 320,
-              child: FintechCandleChart(
-                controller: controller,
-                onRenderDetails: (d) => details = d,
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Center(
+              child: SizedBox(
+                width: 500,
+                height: 320,
+                child: FintechCandleChart(
+                  controller: controller,
+                  onRenderDetails: (d) => details = d,
+                ),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      final boxTopLeft = tester.getTopLeft(find.byType(FintechCandleChart));
-      final yAxisGlobalCenter = boxTopLeft + details!.yAxisRect.center;
+        final boxTopLeft = tester.getTopLeft(find.byType(FintechCandleChart));
+        final yAxisGlobalCenter = boxTopLeft + details!.yAxisRect.center;
 
-      expect(controller.autoScaleY, isTrue);
-      await tester.dragFrom(yAxisGlobalCenter, const Offset(0, -60));
-      await tester.pump();
-      expect(controller.autoScaleY, isFalse);
+        expect(controller.autoScaleY, isTrue);
+        await tester.dragFrom(yAxisGlobalCenter, const Offset(0, -60));
+        await tester.pump();
+        expect(controller.autoScaleY, isFalse);
 
-      // Double-tap on Y-axis re-enables autoScaleY.
-      await tester.tapAt(yAxisGlobalCenter);
-      await tester.pump(const Duration(milliseconds: 50));
-      await tester.tapAt(yAxisGlobalCenter);
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(controller.autoScaleY, isTrue);
+        // Double-tap on Y-axis re-enables autoScaleY.
+        await tester.tapAt(yAxisGlobalCenter);
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.tapAt(yAxisGlobalCenter);
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(controller.autoScaleY, isTrue);
 
-      controller.dispose();
-    });
+        controller.dispose();
+      },
+    );
 
-    testWidgets('Two-finger hold activates crosshair on touch and ends on release',
-        (WidgetTester tester) async {
-      final controller = CandleChartController(initialCandles: _sampleCandles(50));
-      final crossHair = CrossHairController();
+    testWidgets(
+      'Two-finger hold activates crosshair on touch and ends on release',
+      (WidgetTester tester) async {
+        final controller = CandleChartController(
+          initialCandles: _sampleCandles(50),
+        );
+        final crossHair = CrossHairController();
 
-      await tester.pumpWidget(
-        Directionality(
-          textDirection: TextDirection.ltr,
-          child: Center(
-            child: SizedBox(
-              width: 500,
-              height: 320,
-              child: FintechCandleChart(
-                controller: controller,
-                crossHairController: crossHair,
-                twoFingerHoldDuration: const Duration(milliseconds: 150),
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Center(
+              child: SizedBox(
+                width: 500,
+                height: 320,
+                child: FintechCandleChart(
+                  controller: controller,
+                  crossHairController: crossHair,
+                  twoFingerHoldDuration: const Duration(milliseconds: 150),
+                ),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      final center = tester.getCenter(find.byType(FintechCandleChart));
-      final g1 = await tester.startGesture(center + const Offset(-20, 0));
-      final g2 = await tester.startGesture(center + const Offset(20, 0));
+        final center = tester.getCenter(find.byType(FintechCandleChart));
+        final g1 = await tester.startGesture(center + const Offset(-20, 0));
+        final g2 = await tester.startGesture(center + const Offset(20, 0));
 
-      // Before hold duration elapses, crosshair is still inactive.
-      await tester.pump(const Duration(milliseconds: 80));
-      expect(crossHair.isActive, isFalse);
+        // Before hold duration elapses, crosshair is still inactive.
+        await tester.pump(const Duration(milliseconds: 80));
+        expect(crossHair.isActive, isFalse);
 
-      // Once hold duration elapses, crosshair activates at midpoint.
-      await tester.pump(const Duration(milliseconds: 120));
-      expect(crossHair.isActive, isTrue);
+        // Once hold duration elapses, crosshair activates at midpoint.
+        await tester.pump(const Duration(milliseconds: 120));
+        expect(crossHair.isActive, isTrue);
 
-      // Moving fingers updates crosshair position.
-      final firstTime = crossHair.state.snappedTimeMs;
-      await g1.moveBy(const Offset(-40, 0));
-      await g2.moveBy(const Offset(-40, 0));
-      await tester.pump();
-      expect(crossHair.state.snappedTimeMs, isNot(firstTime));
+        // Moving fingers updates crosshair position.
+        final firstTime = crossHair.state.snappedTimeMs;
+        await g1.moveBy(const Offset(-40, 0));
+        await g2.moveBy(const Offset(-40, 0));
+        await tester.pump();
+        expect(crossHair.state.snappedTimeMs, isNot(firstTime));
 
-      await g1.up();
-      await g2.up();
-      await tester.pump();
-      expect(crossHair.isActive, isFalse);
+        await g1.up();
+        await g2.up();
+        await tester.pump();
+        expect(crossHair.isActive, isFalse);
 
-      crossHair.dispose();
-      controller.dispose();
-    });
+        crossHair.dispose();
+        controller.dispose();
+      },
+    );
 
-    testWidgets('CrosshairSyncController syncs two charts cleanly',
-        (WidgetTester tester) async {
+    testWidgets('CrosshairSyncController syncs two charts cleanly', (
+      WidgetTester tester,
+    ) async {
       final candles = _sampleCandles(60);
       final c1 = CandleChartController(initialCandles: candles);
       final c2 = CandleChartController(initialCandles: candles);
@@ -273,9 +288,12 @@ void main() {
       c2.dispose();
     });
 
-    testWidgets('Inertial fling scroll advances rightBarIndex over frames',
-        (WidgetTester tester) async {
-      final controller = CandleChartController(initialCandles: _sampleCandles(200));
+    testWidgets('Inertial fling scroll advances rightBarIndex over frames', (
+      WidgetTester tester,
+    ) async {
+      final controller = CandleChartController(
+        initialCandles: _sampleCandles(200),
+      );
 
       await tester.pumpWidget(
         Directionality(

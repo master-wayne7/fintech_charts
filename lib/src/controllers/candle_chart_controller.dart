@@ -28,16 +28,16 @@ class CandleChartController extends ChangeNotifier with FrameSafeNotifier {
     this._marketHours,
     this.onLoadMoreHistory,
     int bufferCapacity = 8192,
-  })  : _barSpacing = config.defaultBarSpacing,
-        _config = config,
-        _candles = BufferList<Candle>.from(
-          initialCandles
-              .where((Candle c) => c.isValid)
-              .map((Candle c) => c.sanitized()),
-          capacity: math.max(bufferCapacity, initialCandles.length + 64),
-          overwriteOldest: true,
-          growable: true,
-        ) {
+  }) : _barSpacing = config.defaultBarSpacing,
+       _config = config,
+       _candles = BufferList<Candle>.from(
+         initialCandles
+             .where((Candle c) => c.isValid)
+             .map((Candle c) => c.sanitized()),
+         capacity: math.max(bufferCapacity, initialCandles.length + 64),
+         overwriteOldest: true,
+         growable: true,
+       ) {
     _candlesView = UnmodifiableListView<Candle>(_candles);
     _rebuildDisplaySeries();
     _rightBarIndex = displayCandles.isEmpty
@@ -81,7 +81,9 @@ class CandleChartController extends ChangeNotifier with FrameSafeNotifier {
 
   /// Sets or clears per-bar candle/column/OHLC bar color overrides.
   void setBarColorOverrides(List<Color?>? colors) {
-    _barColorOverrides = colors == null ? null : List<Color?>.unmodifiable(colors);
+    _barColorOverrides = colors == null
+        ? null
+        : List<Color?>.unmodifiable(colors);
     notifyListenersFrameSafe();
   }
 
@@ -151,17 +153,16 @@ class CandleChartController extends ChangeNotifier with FrameSafeNotifier {
 
   /// Replaces the full candle series (filtering/sanitizing invalid ticks and
   /// sorting chronologically if needed) and optionally resets scroll to latest.
-  void setCandles(
-    List<Candle> candles, {
-    bool resetViewport = true,
-  }) {
+  void setCandles(List<Candle> candles, {bool resetViewport = true}) {
     final cleaned = <Candle>[
       for (final c in candles)
         if (c.isValid) c.sanitized(),
     ];
     for (var i = 1; i < cleaned.length; i++) {
       if (cleaned[i].timestampMs < cleaned[i - 1].timestampMs) {
-        cleaned.sort((Candle a, Candle b) => a.timestampMs.compareTo(b.timestampMs));
+        cleaned.sort(
+          (Candle a, Candle b) => a.timestampMs.compareTo(b.timestampMs),
+        );
         break;
       }
     }
@@ -564,8 +565,8 @@ class CandleChartController extends ChangeNotifier with FrameSafeNotifier {
 
     final prevDisplayLen = _displayCandles.length;
     final prevLast = prevDisplayLen - 1;
-    final wasWatchingLive = _displayCandles.isEmpty ||
-        _rightBarIndex >= prevLast - 1.5;
+    final wasWatchingLive =
+        _displayCandles.isEmpty || _rightBarIndex >= prevLast - 1.5;
 
     if (_candles.isEmpty) {
       _candles.add(candle);
@@ -593,7 +594,8 @@ class CandleChartController extends ChangeNotifier with FrameSafeNotifier {
     if (_config.autoFitLiveRange && !_isUserInteracting && wasWatchingLive) {
       if (deltaBars > 0) {
         _rightBarIndex += deltaBars;
-        final double minLiveRight = (_displayCandles.length - 1).toDouble() +
+        final double minLiveRight =
+            (_displayCandles.length - 1).toDouble() +
             math.min<double>(1.5, _config.defaultRightWhitespaceBars);
         if (_rightBarIndex < minLiveRight) {
           _rightBarIndex = minLiveRight;
@@ -742,8 +744,8 @@ class CandleChartController extends ChangeNotifier with FrameSafeNotifier {
     final nextMode = enabled
         ? PriceScaleMode.logarithmic
         : (_config.priceScaleMode == PriceScaleMode.logarithmic
-            ? PriceScaleMode.linear
-            : _config.priceScaleMode);
+              ? PriceScaleMode.linear
+              : _config.priceScaleMode);
     if (_isLogScale == enabled && _config.priceScaleMode == nextMode) return;
     _isLogScale = enabled;
     _config = _config.copyWith(priceScaleMode: nextMode);
@@ -805,11 +807,7 @@ class CandleChartController extends ChangeNotifier with FrameSafeNotifier {
 
   /// Zooms the X-axis by [scaleFactor] (>1 zooms in, <1 zooms out) anchored at
   /// [focalX] inside [plotRect].
-  void zoomX(
-    double scaleFactor, {
-    required Rect plotRect,
-    double? focalX,
-  }) {
+  void zoomX(double scaleFactor, {required Rect plotRect, double? focalX}) {
     if (scaleFactor <= 0 || !scaleFactor.isFinite || plotRect.width <= 0) {
       return;
     }
@@ -862,7 +860,10 @@ class CandleChartController extends ChangeNotifier with FrameSafeNotifier {
   void setViewportPosition({double? rightBarIndex, double? barSpacing}) {
     var changed = false;
     if (barSpacing != null && barSpacing.isFinite) {
-      final clamped = barSpacing.clamp(_config.minBarSpacing, _config.maxBarSpacing);
+      final clamped = barSpacing.clamp(
+        _config.minBarSpacing,
+        _config.maxBarSpacing,
+      );
       if ((clamped - _barSpacing).abs() > 1e-6) {
         _barSpacing = clamped;
         changed = true;
@@ -998,13 +999,13 @@ class CandleChartController extends ChangeNotifier with FrameSafeNotifier {
         );
         _displayCandles = UnmodifiableListView<Candle>(_derivedCandles);
       case CandleChartType.candle ||
-            CandleChartType.hollowCandle ||
-            CandleChartType.ohlcBars ||
-            CandleChartType.line ||
-            CandleChartType.stepLine ||
-            CandleChartType.area ||
-            CandleChartType.baseline ||
-            CandleChartType.columns:
+          CandleChartType.hollowCandle ||
+          CandleChartType.ohlcBars ||
+          CandleChartType.line ||
+          CandleChartType.stepLine ||
+          CandleChartType.area ||
+          CandleChartType.baseline ||
+          CandleChartType.columns:
         _derivedCandles = <Candle>[];
         _displayCandles = _candlesView;
     }
@@ -1021,8 +1022,10 @@ class CandleChartController extends ChangeNotifier with FrameSafeNotifier {
     final maxBarsVisible = math.max(2.0, effWidth / _barSpacing);
     const minRight = 1.0;
     final maxRight = (_displayCandles.length - 1) + maxBarsVisible - 1.0;
-    _rightBarIndex =
-        _rightBarIndex.clamp(minRight, math.max(minRight, maxRight));
+    _rightBarIndex = _rightBarIndex.clamp(
+      minRight,
+      math.max(minRight, maxRight),
+    );
   }
 
   void _maybeRequestMoreHistory(double plotWidth) {

@@ -81,7 +81,8 @@ class DataWindowPanel extends StatelessWidget {
         builder: (BuildContext context, _) {
           final candles = chartController.displayCandles;
           final state = crossHairController.state;
-          final barIdx = (state.isActive &&
+          final barIdx =
+              (state.isActive &&
                   state.snappedCandleIndex >= 0 &&
                   state.snappedCandleIndex < candles.length)
               ? state.snappedCandleIndex
@@ -114,7 +115,8 @@ class DataWindowPanel extends StatelessWidget {
               if (indicatorController.outputFor(sc.id) != null)
                 indicatorController.outputFor(sc.id)!,
           ];
-          final compares = compareController?.series ?? const <CompareSymbolSeries>[];
+          final compares =
+              compareController?.series ?? const <CompareSymbolSeries>[];
 
           return ListView(
             padding: const EdgeInsets.all(10),
@@ -130,14 +132,32 @@ class DataWindowPanel extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                state.isActive ? 'Cursor Bar • $dateText' : 'Latest Bar • $dateText',
+                state.isActive
+                    ? 'Cursor Bar • $dateText'
+                    : 'Latest Bar • $dateText',
                 style: TextStyle(color: mutedColor, fontSize: 10.5),
               ),
               const SizedBox(height: 8),
-              _kvRow('Open', candle != null ? candle.open.toStringAsFixed(dp) : '—', foregroundColor),
-              _kvRow('High', candle != null ? candle.high.toStringAsFixed(dp) : '—', bullColor),
-              _kvRow('Low', candle != null ? candle.low.toStringAsFixed(dp) : '—', bearColor),
-              _kvRow('Close', candle != null ? candle.close.toStringAsFixed(dp) : '—', valColor),
+              _kvRow(
+                'Open',
+                candle != null ? candle.open.toStringAsFixed(dp) : '—',
+                foregroundColor,
+              ),
+              _kvRow(
+                'High',
+                candle != null ? candle.high.toStringAsFixed(dp) : '—',
+                bullColor,
+              ),
+              _kvRow(
+                'Low',
+                candle != null ? candle.low.toStringAsFixed(dp) : '—',
+                bearColor,
+              ),
+              _kvRow(
+                'Close',
+                candle != null ? candle.close.toStringAsFixed(dp) : '—',
+                valColor,
+              ),
               _kvRow(
                 'Change',
                 candle != null

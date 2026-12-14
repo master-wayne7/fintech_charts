@@ -25,15 +25,18 @@ void main() {
       expect(buf[2], 50);
     });
 
-    test('throws StateError when fixed capacity exceeded and growable=false', () {
-      final buf = BufferList<int>(
-        capacity: 2,
-        overwriteOldest: false,
-        growable: false,
-      );
-      buf.addAll(<int>[1, 2]);
-      expect(() => buf.add(3), throwsStateError);
-    });
+    test(
+      'throws StateError when fixed capacity exceeded and growable=false',
+      () {
+        final buf = BufferList<int>(
+          capacity: 2,
+          overwriteOldest: false,
+          growable: false,
+        );
+        buf.addAll(<int>[1, 2]);
+        expect(() => buf.add(3), throwsStateError);
+      },
+    );
 
     test('grows capacity when growable=true and overwriteOldest=false', () {
       final buf = BufferList<int>(
@@ -143,28 +146,30 @@ void main() {
   });
 
   group('FrameSafeNotifier', () {
-    testWidgets('notifies synchronously when scheduler is idle and coalesces during frame',
-        (WidgetTester tester) async {
-      final notifier = _TestFrameSafeNotifier();
-      var notifications = 0;
-      notifier.addListener(() => notifications++);
+    testWidgets(
+      'notifies synchronously when scheduler is idle and coalesces during frame',
+      (WidgetTester tester) async {
+        final notifier = _TestFrameSafeNotifier();
+        var notifications = 0;
+        notifier.addListener(() => notifications++);
 
-      notifier.trigger();
-      expect(notifications, 1);
+        notifier.trigger();
+        expect(notifications, 1);
 
-      await tester.pumpWidget(
-        Builder(
-          builder: (context) {
-            // Inside build (persistentCallbacks phase): notifications defer.
-            notifier.trigger();
-            notifier.trigger();
-            return const SizedBox.shrink();
-          },
-        ),
-      );
-      // Coalesced into a single post-frame notification after pumpWidget.
-      expect(notifications, 2);
-      notifier.dispose();
-    });
+        await tester.pumpWidget(
+          Builder(
+            builder: (context) {
+              // Inside build (persistentCallbacks phase): notifications defer.
+              notifier.trigger();
+              notifier.trigger();
+              return const SizedBox.shrink();
+            },
+          ),
+        );
+        // Coalesced into a single post-frame notification after pumpWidget.
+        expect(notifications, 2);
+        notifier.dispose();
+      },
+    );
   });
 }

@@ -75,11 +75,7 @@ class AxisDragZoomController {
       case DragAxisType.xAxis:
         // Dragging left on X-axis zooms in (wider candles), right zooms out.
         final factor = math.exp(-delta.dx * 0.006);
-        controller.zoomX(
-          factor,
-          plotRect: plotRect,
-          focalX: plotRect.right,
-        );
+        controller.zoomX(factor, plotRect: plotRect, focalX: plotRect.right);
       case DragAxisType.plot:
         controller.scrollByPixels(delta.dx, plotWidth: plotRect.width);
         if (controller.config.panMode == ChartPanMode.free &&

@@ -51,8 +51,9 @@ class BarReplayControls extends StatelessWidget {
         if (!replayController.isActive) return const SizedBox.shrink();
 
         final speed = replayController.speedMultiplier;
-        final speedLabel =
-            speed == speed.roundToDouble() ? '${speed.toInt()}x' : '${speed}x';
+        final speedLabel = speed == speed.roundToDouble()
+            ? '${speed.toInt()}x'
+            : '${speed}x';
         final progress =
             '${replayController.currentIndex + 1}/${replayController.totalBars}';
 
@@ -70,7 +71,10 @@ class BarReplayControls extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: accentColor.withValues(alpha: 0.16),
                     borderRadius: BorderRadius.circular(6),
@@ -100,8 +104,9 @@ class BarReplayControls extends StatelessWidget {
                   surfaceColor: replayController.isPlaying
                       ? accentColor.withValues(alpha: 0.2)
                       : surfaceColor,
-                  borderColor:
-                      replayController.isPlaying ? accentColor : borderColor,
+                  borderColor: replayController.isPlaying
+                      ? accentColor
+                      : borderColor,
                   foregroundColor: replayController.isPlaying
                       ? accentColor
                       : foregroundColor,
@@ -125,7 +130,9 @@ class BarReplayControls extends StatelessWidget {
                   foregroundColor: foregroundColor,
                   onTap: () {
                     final idx = _speeds.indexOf(speed);
-                    replayController.setSpeed(_speeds[(idx + 1) % _speeds.length]);
+                    replayController.setSpeed(
+                      _speeds[(idx + 1) % _speeds.length],
+                    );
                   },
                 ),
                 const SizedBox(width: 8),

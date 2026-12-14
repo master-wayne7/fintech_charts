@@ -55,8 +55,10 @@ class IndicatorLegendOverlay extends StatelessWidget {
                   onToggleHide: () =>
                       indicatorController.toggleVisibility(configs[i].id),
                   onBringForward: i < configs.length - 1
-                      ? () =>
-                          indicatorController.moveOverlayOrder(configs[i].id, 1)
+                      ? () => indicatorController.moveOverlayOrder(
+                          configs[i].id,
+                          1,
+                        )
                       : null,
                   onRemove: () =>
                       indicatorController.removeIndicator(configs[i].id),

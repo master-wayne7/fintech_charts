@@ -107,7 +107,8 @@ class DrawingSettingsPanel extends StatelessWidget {
               for (final w in const <double>[1.0, 2.0, 3.5])
                 _ChipButton(
                   key: ValueKey<String>('stroke_$w'),
-                  label: '${w.toStringAsFixed(w == w.roundToDouble() ? 0 : 1)}px',
+                  label:
+                      '${w.toStringAsFixed(w == w.roundToDouble() ? 0 : 1)}px',
                   active: (selected.style.strokeWidth - w).abs() < 0.25,
                   activeColor: activeColor,
                   foregroundColor: foregroundColor,

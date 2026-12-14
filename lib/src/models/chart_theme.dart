@@ -17,7 +17,7 @@ enum ChartPanMode {
   locked,
 }
 
-/// Visual styling tokens for [FintechCandleChart].
+/// Visual styling tokens for `FintechCandleChart`.
 class FintechChartTheme {
   /// Creates a [FintechChartTheme].
   const FintechChartTheme({
@@ -340,15 +340,14 @@ class CandleChartConfig {
     this.priceScaleMode = PriceScaleMode.linear,
     this.invertedScale = false,
     this.baselinePrice,
-  })  : assert(yAxisWidth > 0),
-        assert(xAxisHeight > 0),
-        assert(minBarSpacing > 0),
-        assert(maxBarSpacing >= minBarSpacing),
-        assert(watermarkFontSize > 0),
-        assert(
-          volumeOverlayHeightFraction > 0 &&
-              volumeOverlayHeightFraction <= 0.6,
-        );
+  }) : assert(yAxisWidth > 0),
+       assert(xAxisHeight > 0),
+       assert(minBarSpacing > 0),
+       assert(maxBarSpacing >= minBarSpacing),
+       assert(watermarkFontSize > 0),
+       assert(
+         volumeOverlayHeightFraction > 0 && volumeOverlayHeightFraction <= 0.6,
+       );
 
   /// Width reserved for the right Y-axis label column.
   final double yAxisWidth;
@@ -445,7 +444,7 @@ class CandleChartConfig {
   final PriceLabelFormatter? priceFormatter;
 
   /// Number of bars from the oldest loaded candle at which
-  /// [CandleChartController.onLoadMoreHistory] triggers automatically.
+  /// `CandleChartController.onLoadMoreHistory` triggers automatically.
   final int historyLoadThresholdBars;
 
   /// Optional fixed brick size for [CandleChartType.renko] (auto ATR if null).
@@ -557,8 +556,9 @@ class CandleChartConfig {
       useDirectionalLtpColor:
           useDirectionalLtpColor ?? this.useDirectionalLtpColor,
       decimalPlaces: decimalPlaces ?? this.decimalPlaces,
-      priceFormatter:
-          clearPriceFormatter ? null : (priceFormatter ?? this.priceFormatter),
+      priceFormatter: clearPriceFormatter
+          ? null
+          : (priceFormatter ?? this.priceFormatter),
       historyLoadThresholdBars:
           historyLoadThresholdBars ?? this.historyLoadThresholdBars,
       renkoBrickSize: renkoBrickSize ?? this.renkoBrickSize,
@@ -568,8 +568,9 @@ class CandleChartConfig {
       enablePictureCache: enablePictureCache ?? this.enablePictureCache,
       priceScaleMode: priceScaleMode ?? this.priceScaleMode,
       invertedScale: invertedScale ?? this.invertedScale,
-      baselinePrice:
-          clearBaselinePrice ? null : (baselinePrice ?? this.baselinePrice),
+      baselinePrice: clearBaselinePrice
+          ? null
+          : (baselinePrice ?? this.baselinePrice),
     );
   }
 }

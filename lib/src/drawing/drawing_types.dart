@@ -51,10 +51,16 @@ enum DrawingType {
   gannSquareFixed('Gann Square Fixed', DrawingToolGroup.fibAndGann),
 
   elliotImpulse('Elliot Impulse Wave (12345)', DrawingToolGroup.elliotWaves),
-  elliotCorrection('Elliot Correction Wave (ABC)', DrawingToolGroup.elliotWaves),
+  elliotCorrection(
+    'Elliot Correction Wave (ABC)',
+    DrawingToolGroup.elliotWaves,
+  ),
   elliotTriangle('Elliot Triangle Wave (ABCDE)', DrawingToolGroup.elliotWaves),
   elliotDoubleCombo('Elliot Double Combo (WXY)', DrawingToolGroup.elliotWaves),
-  elliotTripleCombo('Elliot Triple Combo (WXYXZ)', DrawingToolGroup.elliotWaves),
+  elliotTripleCombo(
+    'Elliot Triple Combo (WXYXZ)',
+    DrawingToolGroup.elliotWaves,
+  ),
 
   rectangle('Rectangle', DrawingToolGroup.shapes),
   circle('Circle', DrawingToolGroup.shapes),
@@ -108,25 +114,13 @@ enum ChartMagnetMode {
 }
 
 /// Stroke dash styles supported by drawings.
-enum ChartDrawLineStyle {
-  solid,
-  dashed,
-  dotted,
-}
+enum ChartDrawLineStyle { solid, dashed, dotted }
 
 /// Horizontal text alignment inside drawing labels.
-enum ChartDrawHorizontalAlignment {
-  left,
-  center,
-  right,
-}
+enum ChartDrawHorizontalAlignment { left, center, right }
 
 /// Vertical text alignment inside drawing labels.
-enum ChartDrawVerticalAlignment {
-  top,
-  middle,
-  bottom,
-}
+enum ChartDrawVerticalAlignment { top, middle, bottom }
 
 /// Immutable stroke and fill appearance attributes for a chart drawing.
 class DrawingStyle {
@@ -234,18 +228,18 @@ class DrawingStyle {
 
   /// Serializes this style to JSON.
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'color': color.toARGB32(),
-        'strokeWidth': strokeWidth,
-        'lineStyle': lineStyle.name,
-        'fillColor': fillColor.toARGB32(),
-        'showBackground': showBackground,
-        'textColor': textColor.toARGB32(),
-        'fontSize': fontSize,
-        'bold': bold,
-        'italic': italic,
-        'horizontalAlignment': horizontalAlignment.name,
-        'verticalAlignment': verticalAlignment.name,
-      };
+    'color': color.toARGB32(),
+    'strokeWidth': strokeWidth,
+    'lineStyle': lineStyle.name,
+    'fillColor': fillColor.toARGB32(),
+    'showBackground': showBackground,
+    'textColor': textColor.toARGB32(),
+    'fontSize': fontSize,
+    'bold': bold,
+    'italic': italic,
+    'horizontalAlignment': horizontalAlignment.name,
+    'verticalAlignment': verticalAlignment.name,
+  };
 
   @override
   bool operator ==(Object other) {
@@ -266,16 +260,16 @@ class DrawingStyle {
 
   @override
   int get hashCode => Object.hash(
-        color,
-        strokeWidth,
-        lineStyle,
-        fillColor,
-        showBackground,
-        textColor,
-        fontSize,
-        bold,
-        italic,
-        horizontalAlignment,
-        verticalAlignment,
-      );
+    color,
+    strokeWidth,
+    lineStyle,
+    fillColor,
+    showBackground,
+    textColor,
+    fontSize,
+    bold,
+    italic,
+    horizontalAlignment,
+    verticalAlignment,
+  );
 }

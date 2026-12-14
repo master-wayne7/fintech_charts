@@ -47,10 +47,10 @@ class CrossHairState {
   /// Candle under the crosshair, if within loaded history.
   final Candle? snappedCandle;
 
-  /// Price corresponding to [position.dy] (or snapped OHLC price in magnet mode).
+  /// Price corresponding to `position.dy` (or snapped OHLC price in magnet mode).
   final double snappedPrice;
 
-  /// UTC timestamp in milliseconds corresponding to [position.dx].
+  /// UTC timestamp in milliseconds corresponding to `position.dx`.
   final int snappedTimeMs;
 
   /// Whether this state originated from an external [CrosshairSyncController]
@@ -62,12 +62,10 @@ class CrossHairState {
 /// Controller for an isolated crosshair layer (`CrossHairRenderObject`).
 ///
 /// Updates trigger only the crosshair render layer to repaint without invalidating
-/// the underlying candlestick [RenderCandleChart].
+/// the underlying candlestick `RenderCandleChart`.
 class CrossHairController extends ChangeNotifier with FrameSafeNotifier {
   /// Creates a [CrossHairController].
-  CrossHairController({
-    this._trackingMode = CrossHairTrackingMode.free,
-  });
+  CrossHairController({this._trackingMode = CrossHairTrackingMode.free});
 
   CrossHairTrackingMode _trackingMode;
   CrossHairState _state = CrossHairState.hidden;
@@ -150,10 +148,9 @@ class CrossHairController extends ChangeNotifier with FrameSafeNotifier {
 
         if (_trackingMode == CrossHairTrackingMode.magnet) {
           price = _nearestOhlcPrice(candle, price);
-          snappedY = viewport.yForPrice(price).clamp(
-                plotRect.top,
-                plotRect.bottom,
-              );
+          snappedY = viewport
+              .yForPrice(price)
+              .clamp(plotRect.top, plotRect.bottom);
         }
       } else {
         // Snap X to projected bar grid in whitespace.
@@ -268,9 +265,9 @@ class CrossHairController extends ChangeNotifier with FrameSafeNotifier {
     }
 
     final idx = mapper.closestCandleIndexForX(x);
-    final candle =
-        (idx >= 0 && idx < candles.length) ? candles[idx] : null;
-    final effectivePrice = price ?? candle?.close ?? viewport.priceForY(plotRect.center.dy);
+    final candle = (idx >= 0 && idx < candles.length) ? candles[idx] : null;
+    final effectivePrice =
+        price ?? candle?.close ?? viewport.priceForY(plotRect.center.dy);
     final y = viewport
         .yForPrice(effectivePrice)
         .clamp(plotRect.top, plotRect.bottom);

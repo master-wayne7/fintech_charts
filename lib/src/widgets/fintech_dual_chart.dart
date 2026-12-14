@@ -55,8 +55,8 @@ class FintechDualChart extends StatefulWidget {
     this.secondaryFlex = 1,
     this.dividerThickness = 2.0,
     this.showInlineOhlc = true,
-  })  : assert(primaryFlex > 0),
-        assert(secondaryFlex > 0);
+  }) : assert(primaryFlex > 0),
+       assert(secondaryFlex > 0);
 
   /// Primary pane chart controller.
   final CandleChartController primaryController;

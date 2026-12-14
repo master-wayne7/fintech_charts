@@ -109,7 +109,9 @@ plot(emaValue, "EMA", color.blue, 2)
 
         // 1. Mouse hover switches cursor cleanly and reveals floating nav pill
         final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-        await mouse.addPointer(location: details!.plotRect.topCenter + const Offset(0, 20));
+        await mouse.addPointer(
+          location: details!.plotRect.topCenter + const Offset(0, 20),
+        );
         addTearDown(mouse.removePointer);
         await tester.pump();
 
@@ -117,7 +119,10 @@ plot(emaValue, "EMA", color.blue, 2)
           RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
           SystemMouseCursors.precise,
         );
-        expect(find.byKey(const ValueKey<String>('floating_nav_pill')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey<String>('floating_nav_pill')),
+          findsOneWidget,
+        );
 
         // Hover over Y-axis -> resizeUpDown
         await mouse.moveTo(details!.yAxisRect.center);
@@ -278,7 +283,10 @@ plot(emaValue, "EMA", color.blue, 2)
         final beforeY = drawCtrl.selectedDrawing!.anchors.single.price;
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
         await tester.pump();
-        expect(drawCtrl.selectedDrawing!.anchors.single.price, greaterThan(beforeY));
+        expect(
+          drawCtrl.selectedDrawing!.anchors.single.price,
+          greaterThan(beforeY),
+        );
 
         // Ctrl + C & Ctrl + V duplicates selected drawing
         await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
@@ -301,7 +309,10 @@ plot(emaValue, "EMA", color.blue, 2)
         await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
         await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
         await tester.pump();
-        expect(chartCtrl.barSpacing, closeTo(chartCtrl.config.defaultBarSpacing, 1e-6));
+        expect(
+          chartCtrl.barSpacing,
+          closeTo(chartCtrl.config.defaultBarSpacing, 1e-6),
+        );
 
         crossCtrl.dispose();
         builderCtrl.dispose();
@@ -329,10 +340,26 @@ plot(emaValue, "EMA", color.blue, 2)
                 preset: ChartGridPreset.grid4,
                 syncViewport: true,
                 panes: <ChartGridPaneData>[
-                  ChartGridPaneData(id: 'p0', controller: c0, symbolLabel: 'NIFTY'),
-                  ChartGridPaneData(id: 'p1', controller: c1, symbolLabel: 'SENSEX'),
-                  ChartGridPaneData(id: 'p2', controller: c2, symbolLabel: 'BANKNIFTY'),
-                  ChartGridPaneData(id: 'p3', controller: c3, symbolLabel: 'FINNIFTY'),
+                  ChartGridPaneData(
+                    id: 'p0',
+                    controller: c0,
+                    symbolLabel: 'NIFTY',
+                  ),
+                  ChartGridPaneData(
+                    id: 'p1',
+                    controller: c1,
+                    symbolLabel: 'SENSEX',
+                  ),
+                  ChartGridPaneData(
+                    id: 'p2',
+                    controller: c2,
+                    symbolLabel: 'BANKNIFTY',
+                  ),
+                  ChartGridPaneData(
+                    id: 'p3',
+                    controller: c3,
+                    symbolLabel: 'FINNIFTY',
+                  ),
                 ],
               ),
             ),
@@ -379,12 +406,13 @@ plot(emaValue, "EMA", color.blue, 2)
         await tester.pumpWidget(
           WidgetsApp(
             color: const Color(0xFF000000),
-            pageRouteBuilder: <T>(RouteSettings settings, WidgetBuilder builder) {
-              return PageRouteBuilder<T>(
-                settings: settings,
-                pageBuilder: (BuildContext ctx, _, _) => builder(ctx),
-              );
-            },
+            pageRouteBuilder:
+                <T>(RouteSettings settings, WidgetBuilder builder) {
+                  return PageRouteBuilder<T>(
+                    settings: settings,
+                    pageBuilder: (BuildContext ctx, _, _) => builder(ctx),
+                  );
+                },
             home: Column(
               children: <Widget>[
                 ChartTopTray(controller: ctrl, symbolLabel: 'NIFTY'),
@@ -415,7 +443,10 @@ plot(emaValue, "EMA", color.blue, 2)
 
         // OHLCV HUD shows V and %chg tags
         expect(find.textContaining('V:', findRichText: true), findsOneWidget);
-        expect(find.textContaining('%chg:', findRichText: true), findsOneWidget);
+        expect(
+          find.textContaining('%chg:', findRichText: true),
+          findsOneWidget,
+        );
 
         // Synced crosshair sets isSynced == true; local hover sets isSynced == false
         cross.updateFromSyncedTimestamp(
@@ -430,18 +461,32 @@ plot(emaValue, "EMA", color.blue, 2)
         expect(cross.state.isSynced, isFalse);
 
         // ChartTopTray style dropdown opens and switches to Area
-        await tester.tap(find.byKey(const ValueKey<String>('tray_cycle_chart_type')));
+        await tester.tap(
+          find.byKey(const ValueKey<String>('tray_cycle_chart_type')),
+        );
         await tester.pump();
-        expect(find.byKey(const ValueKey<String>('chart_style_dropdown')), findsOneWidget);
-        await tester.tap(find.byKey(const ValueKey<String>('chart_style_area')));
+        expect(
+          find.byKey(const ValueKey<String>('chart_style_dropdown')),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.byKey(const ValueKey<String>('chart_style_area')),
+        );
         await tester.pump();
         expect(ctrl.chartType, CandleChartType.area);
 
         // Toggle Favorites Quick Bar & select favorite tool
-        await tester.tap(find.byKey(const ValueKey<String>('toolbar_favorites')));
+        await tester.tap(
+          find.byKey(const ValueKey<String>('toolbar_favorites')),
+        );
         await tester.pump();
-        expect(find.byKey(const ValueKey<String>('favorites_quick_bar')), findsOneWidget);
-        await tester.tap(find.byKey(const ValueKey<String>('fav_tool_fibonacciRetracement')));
+        expect(
+          find.byKey(const ValueKey<String>('favorites_quick_bar')),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.byKey(const ValueKey<String>('fav_tool_fibonacciRetracement')),
+        );
         await tester.pump();
         expect(builderCtrl.activeTool, DrawingType.fibonacciRetracement);
 
@@ -468,12 +513,13 @@ plot(emaValue, "EMA", color.blue, 2)
         await tester.pumpWidget(
           WidgetsApp(
             color: const Color(0xFF000000),
-            pageRouteBuilder: <T>(RouteSettings settings, WidgetBuilder builder) {
-              return PageRouteBuilder<T>(
-                settings: settings,
-                pageBuilder: (BuildContext ctx, _, _) => builder(ctx),
-              );
-            },
+            pageRouteBuilder:
+                <T>(RouteSettings settings, WidgetBuilder builder) {
+                  return PageRouteBuilder<T>(
+                    settings: settings,
+                    pageBuilder: (BuildContext ctx, _, _) => builder(ctx),
+                  );
+                },
             home: SizedBox(
               width: 390,
               height: 360,
@@ -540,7 +586,10 @@ plot(emaValue, "EMA", color.blue, 2)
         expect(cross.quickOrderButtonRect, isNotNull);
         await tester.tapAt(cross.quickOrderButtonRect!.center);
         await tester.pump();
-        expect(find.byKey(const ValueKey<String>('crosshair_action_menu')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey<String>('crosshair_action_menu')),
+          findsOneWidget,
+        );
         await tester.tap(find.textContaining('Create Alert @'));
         await tester.pump();
         expect(alertedPrice, isNotNull);

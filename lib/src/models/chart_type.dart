@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'candle.dart';
 
-/// Visual representation modes supported by [FintechCandleChart].
+/// Visual representation modes supported by `FintechCandleChart`.
 enum CandleChartType {
   /// Standard filled OHLC candlesticks.
   candle,
@@ -102,10 +102,7 @@ abstract final class CandleSeriesTransform {
 
   /// Transforms [candles] into Renko bricks using fixed [brickSize] (or an
   /// auto-estimated brick size when [brickSize] is `null` or non-positive).
-  static List<Candle> toRenko(
-    List<Candle> candles, {
-    double? brickSize,
-  }) {
+  static List<Candle> toRenko(List<Candle> candles, {double? brickSize}) {
     if (candles.isEmpty) return const <Candle>[];
 
     final effectiveBrick = (brickSize != null && brickSize > 0)
@@ -116,8 +113,8 @@ abstract final class CandleSeriesTransform {
     }
 
     final bricks = <Candle>[];
-    var anchor = (candles.first.close / effectiveBrick).floorToDouble() *
-        effectiveBrick;
+    var anchor =
+        (candles.first.close / effectiveBrick).floorToDouble() * effectiveBrick;
     var direction = 0; // 1 = up, -1 = down, 0 = neutral
 
     for (final c in candles) {

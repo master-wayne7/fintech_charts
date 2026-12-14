@@ -44,7 +44,9 @@ void main() {
 
       // Update forming live candle (same timestamp) vs append new candle.
       final latest = controller.latestCandle!;
-      controller.appendOrUpdateLiveCandle(latest.copyWith(close: latest.close + 3));
+      controller.appendOrUpdateLiveCandle(
+        latest.copyWith(close: latest.close + 3),
+      );
       expect(controller.candleCount, 80);
       expect(controller.latestCandle!.close, latest.close + 3);
 
@@ -72,60 +74,62 @@ void main() {
   });
 
   group('FintechCandleChart widget & RenderCandleChart', () {
-    testWidgets('lays out, paints, pans, scrolls to zoom, and double-taps to reset',
-        (WidgetTester tester) async {
-      final controller = CandleChartController(
-        initialCandles: _sampleCandles(100),
-      );
-      CandleChartRenderDetails? lastDetails;
+    testWidgets(
+      'lays out, paints, pans, scrolls to zoom, and double-taps to reset',
+      (WidgetTester tester) async {
+        final controller = CandleChartController(
+          initialCandles: _sampleCandles(100),
+        );
+        CandleChartRenderDetails? lastDetails;
 
-      await tester.pumpWidget(
-        Directionality(
-          textDirection: TextDirection.ltr,
-          child: Center(
-            child: SizedBox(
-              width: 500,
-              height: 320,
-              child: FintechCandleChart(
-                controller: controller,
-                theme: FintechChartTheme.dark(),
-                onRenderDetails: (details) => lastDetails = details,
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Center(
+              child: SizedBox(
+                width: 500,
+                height: 320,
+                child: FintechCandleChart(
+                  controller: controller,
+                  theme: FintechChartTheme.dark(),
+                  onRenderDetails: (details) => lastDetails = details,
+                ),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      expect(lastDetails, isNotNull);
-      expect(lastDetails!.plotRect.width, closeTo(500 - 64, 1e-6));
-      expect(lastDetails!.plotRect.height, closeTo(320 - 26, 1e-6));
-      expect(lastDetails!.mapper.visibleBarRange(), isNotNull);
+        expect(lastDetails, isNotNull);
+        expect(lastDetails!.plotRect.width, closeTo(500 - 64, 1e-6));
+        expect(lastDetails!.plotRect.height, closeTo(320 - 26, 1e-6));
+        expect(lastDetails!.mapper.visibleBarRange(), isNotNull);
 
-      final initialRight = controller.rightBarIndex;
-      await tester.drag(find.byType(FintechCandleChart), const Offset(80, 0));
-      await tester.pump();
-      expect(controller.rightBarIndex, lessThan(initialRight));
+        final initialRight = controller.rightBarIndex;
+        await tester.drag(find.byType(FintechCandleChart), const Offset(80, 0));
+        await tester.pump();
+        expect(controller.rightBarIndex, lessThan(initialRight));
 
-      // Double-tap resets view back to latest candle + default spacing.
-      await tester.tap(find.byType(FintechCandleChart));
-      await tester.pump(const Duration(milliseconds: 50));
-      await tester.tap(find.byType(FintechCandleChart));
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(controller.rightBarIndex, closeTo(initialRight, 1e-6));
+        // Double-tap resets view back to latest candle + default spacing.
+        await tester.tap(find.byType(FintechCandleChart));
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.tap(find.byType(FintechCandleChart));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(controller.rightBarIndex, closeTo(initialRight, 1e-6));
 
-      // Pointer scroll event zooms X-axis.
-      final center = tester.getCenter(find.byType(FintechCandleChart));
-      final oldSpacing = controller.barSpacing;
-      tester.binding.handlePointerEvent(
-        PointerScrollEvent(
-          position: center,
-          scrollDelta: const Offset(0, -120),
-        ),
-      );
-      await tester.pump();
-      expect(controller.barSpacing, greaterThan(oldSpacing));
+        // Pointer scroll event zooms X-axis.
+        final center = tester.getCenter(find.byType(FintechCandleChart));
+        final oldSpacing = controller.barSpacing;
+        tester.binding.handlePointerEvent(
+          PointerScrollEvent(
+            position: center,
+            scrollDelta: const Offset(0, -120),
+          ),
+        );
+        await tester.pump();
+        expect(controller.barSpacing, greaterThan(oldSpacing));
 
-      controller.dispose();
-    });
+        controller.dispose();
+      },
+    );
   });
 }

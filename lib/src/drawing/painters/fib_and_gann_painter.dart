@@ -129,7 +129,12 @@ abstract final class FibAndGannPainter {
       final y = viewport.yForPrice(lvl.price);
       if (i > 0 && drawing.style.showBackground) {
         final prevY = viewport.yForPrice(levels[i - 1].price);
-        final band = Rect.fromLTRB(left, math.min(y, prevY), right, math.max(y, prevY));
+        final band = Rect.fromLTRB(
+          left,
+          math.min(y, prevY),
+          right,
+          math.max(y, prevY),
+        );
         if (band.overlaps(plotRect)) {
           canvas.drawRect(
             band.intersect(plotRect),
@@ -159,7 +164,10 @@ abstract final class FibAndGannPainter {
           theme.axisTextStyle.copyWith(color: lvl.color, fontSize: 10),
         );
         if (left + tp.width < plotRect.right) {
-          tp.paint(canvas, Offset(math.max(plotRect.left + 4, left + 4), y - tp.height - 2));
+          tp.paint(
+            canvas,
+            Offset(math.max(plotRect.left + 4, left + 4), y - tp.height - 2),
+          );
         }
       }
     }
@@ -226,7 +234,10 @@ abstract final class FibAndGannPainter {
         '${lvl.ratio.toStringAsFixed(3)} (${AxisTickCalculator.formatPrice(lvl.price, decimalPlaces: decimalPlaces)})',
         theme.axisTextStyle.copyWith(color: lvl.color, fontSize: 10),
       );
-      tp.paint(canvas, Offset(math.max(plotRect.left + 4, left + 4), y - tp.height - 2));
+      tp.paint(
+        canvas,
+        Offset(math.max(plotRect.left + 4, left + 4), y - tp.height - 2),
+      );
     }
   }
 
@@ -243,10 +254,7 @@ abstract final class FibAndGannPainter {
     if (!rect.overlaps(plotRect)) return;
 
     if (drawing.style.showBackground) {
-      canvas.drawRect(
-        rect,
-        Paint()..color = drawing.style.fillColor,
-      );
+      canvas.drawRect(rect, Paint()..color = drawing.style.fillColor);
     }
     DrawingPaintUtils.drawStyledRect(
       canvas,

@@ -55,10 +55,12 @@ abstract final class ShapesAndAnnotationsPainter {
             TextStyle(
               color: drawing.style.textColor,
               fontSize: drawing.style.fontSize,
-              fontWeight:
-                  drawing.style.bold ? FontWeight.w700 : FontWeight.w500,
-              fontStyle:
-                  drawing.style.italic ? FontStyle.italic : FontStyle.normal,
+              fontWeight: drawing.style.bold
+                  ? FontWeight.w700
+                  : FontWeight.w500,
+              fontStyle: drawing.style.italic
+                  ? FontStyle.italic
+                  : FontStyle.normal,
             ),
           );
           tp.paint(
@@ -154,8 +156,9 @@ abstract final class ShapesAndAnnotationsPainter {
             color: drawing.style.textColor,
             fontSize: drawing.style.fontSize,
             fontWeight: drawing.style.bold ? FontWeight.w700 : FontWeight.w500,
-            fontStyle:
-                drawing.style.italic ? FontStyle.italic : FontStyle.normal,
+            fontStyle: drawing.style.italic
+                ? FontStyle.italic
+                : FontStyle.normal,
           ),
           backgroundColor: drawing.style.showBackground
               ? drawing.style.fillColor

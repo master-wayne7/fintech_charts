@@ -22,108 +22,110 @@ List<Candle> _makeSampleCandles(int count, {int startMs = 1700000000000}) {
 
 void main() {
   group('WebSocket & Tick Stream Ingestion', () {
-    test('MarketTick.fromJson & Candle.fromJson parse custom keys and strings', () {
-      final tick = MarketTick.fromJson(
-        <String, dynamic>{
-          't': '1700000000000',
-          'p': '25410.75',
-          'v': '12.5',
-        },
-        timestampKey: 't',
-        priceKey: 'p',
-        volumeKey: 'v',
-      );
-      expect(tick.timestampMs, 1700000000000);
-      expect(tick.price, 25410.75);
-      expect(tick.volume, 12.5);
-      expect(tick.isValid, isTrue);
+    test(
+      'MarketTick.fromJson & Candle.fromJson parse custom keys and strings',
+      () {
+        final tick = MarketTick.fromJson(
+          <String, dynamic>{'t': '1700000000000', 'p': '25410.75', 'v': '12.5'},
+          timestampKey: 't',
+          priceKey: 'p',
+          volumeKey: 'v',
+        );
+        expect(tick.timestampMs, 1700000000000);
+        expect(tick.price, 25410.75);
+        expect(tick.volume, 12.5);
+        expect(tick.isValid, isTrue);
 
-      final candle = Candle.fromJson(
-        <String, dynamic>{
-          'ts': 1700000000000,
-          'o': '100',
-          'h': '105',
-          'l': '99',
-          'c': '103',
-          'q': '500',
-        },
-        timestampKey: 'ts',
-        openKey: 'o',
-        highKey: 'h',
-        lowKey: 'l',
-        closeKey: 'c',
-        volumeKey: 'q',
-      );
-      expect(candle.open, 100.0);
-      expect(candle.high, 105.0);
-      expect(candle.low, 99.0);
-      expect(candle.close, 103.0);
-      expect(candle.volume, 500.0);
-    });
+        final candle = Candle.fromJson(
+          <String, dynamic>{
+            'ts': 1700000000000,
+            'o': '100',
+            'h': '105',
+            'l': '99',
+            'c': '103',
+            'q': '500',
+          },
+          timestampKey: 'ts',
+          openKey: 'o',
+          highKey: 'h',
+          lowKey: 'l',
+          closeKey: 'c',
+          volumeKey: 'q',
+        );
+        expect(candle.open, 100.0);
+        expect(candle.high, 105.0);
+        expect(candle.low, 99.0);
+        expect(candle.close, 103.0);
+        expect(candle.volume, 500.0);
+      },
+    );
 
-    test('ingestTradeTick aggregates ticks into OHLCV bars and rolls buckets', () {
-      final controller = CandleChartController(
-        timeframe: Timeframe.m5,
-        marketHours: MarketHours.continuous24x7,
-      );
-      const bucket0 = 1700000100000; // multiple of 5m (300000ms)
-      controller.ingestTradeTick(
-        timestampMs: bucket0 + 10000,
-        price: 100.0,
-        volume: 5.0,
-        coalesce: false,
-      );
-      controller.ingestTradeTick(
-        timestampMs: bucket0 + 60000,
-        price: 104.0,
-        volume: 3.0,
-        coalesce: false,
-      );
-      controller.ingestTradeTick(
-        timestampMs: bucket0 + 120000,
-        price: 98.5,
-        volume: 2.0,
-        coalesce: false,
-      );
-      controller.ingestTradeTick(
-        timestampMs: bucket0 + 200000,
-        price: 102.0,
-        volume: 1.5,
-        coalesce: false,
-      );
+    test(
+      'ingestTradeTick aggregates ticks into OHLCV bars and rolls buckets',
+      () {
+        final controller = CandleChartController(
+          timeframe: Timeframe.m5,
+          marketHours: MarketHours.continuous24x7,
+        );
+        const bucket0 = 1700000100000; // multiple of 5m (300000ms)
+        controller.ingestTradeTick(
+          timestampMs: bucket0 + 10000,
+          price: 100.0,
+          volume: 5.0,
+          coalesce: false,
+        );
+        controller.ingestTradeTick(
+          timestampMs: bucket0 + 60000,
+          price: 104.0,
+          volume: 3.0,
+          coalesce: false,
+        );
+        controller.ingestTradeTick(
+          timestampMs: bucket0 + 120000,
+          price: 98.5,
+          volume: 2.0,
+          coalesce: false,
+        );
+        controller.ingestTradeTick(
+          timestampMs: bucket0 + 200000,
+          price: 102.0,
+          volume: 1.5,
+          coalesce: false,
+        );
 
-      expect(controller.candleCount, 1);
-      final bar0 = controller.candles.single;
-      expect(bar0.timestampMs, bucket0);
-      expect(bar0.open, 100.0);
-      expect(bar0.high, 104.0);
-      expect(bar0.low, 98.5);
-      expect(bar0.close, 102.0);
-      expect(bar0.volume, 11.5);
+        expect(controller.candleCount, 1);
+        final bar0 = controller.candles.single;
+        expect(bar0.timestampMs, bucket0);
+        expect(bar0.open, 100.0);
+        expect(bar0.high, 104.0);
+        expect(bar0.low, 98.5);
+        expect(bar0.close, 102.0);
+        expect(bar0.volume, 11.5);
 
-      // Next 5m bucket starts a fresh candle.
-      controller.ingestTradeTick(
-        timestampMs: bucket0 + 305000,
-        price: 103.0,
-        volume: 4.0,
-        coalesce: false,
-      );
-      expect(controller.candleCount, 2);
-      expect(controller.candles.last.timestampMs, bucket0 + 300000);
-      expect(controller.candles.last.open, 103.0);
-      expect(controller.candles.last.volume, 4.0);
+        // Next 5m bucket starts a fresh candle.
+        controller.ingestTradeTick(
+          timestampMs: bucket0 + 305000,
+          price: 103.0,
+          volume: 4.0,
+          coalesce: false,
+        );
+        expect(controller.candleCount, 2);
+        expect(controller.candles.last.timestampMs, bucket0 + 300000);
+        expect(controller.candles.last.open, 103.0);
+        expect(controller.candles.last.volume, 4.0);
 
-      // Invalid ticks are safely ignored.
-      controller.ingestTradeTick(
-        timestampMs: bucket0 + 310000,
-        price: double.nan,
-        volume: 1.0,
-        coalesce: false,
-      );
-      expect(controller.candles.last.close, 103.0);
+        // Invalid ticks are safely ignored.
+        controller.ingestTradeTick(
+          timestampMs: bucket0 + 310000,
+          price: double.nan,
+          volume: 1.0,
+          coalesce: false,
+        );
+        expect(controller.candles.last.close, 103.0);
 
-      controller.dispose();
-    });
+        controller.dispose();
+      },
+    );
 
     test('bindTickStream ingests async WebSocket events and auto-cancels on dispose', () async {
       final ws = StreamController<Map<String, dynamic>>.broadcast();
@@ -158,39 +160,42 @@ void main() {
       await ws.close();
     });
 
-    test('onLoadMoreHistory triggers once at left edge and re-arms after prepend', () async {
-      var historyRequests = 0;
-      final initial = _makeSampleCandles(30, startMs: 1700009000000);
-      late final CandleChartController controller;
-      controller = CandleChartController(
-        initialCandles: initial,
-        timeframe: Timeframe.m5,
-        config: const CandleChartConfig(historyLoadThresholdBars: 10),
-        onLoadMoreHistory: () => historyRequests++,
-      );
+    test(
+      'onLoadMoreHistory triggers once at left edge and re-arms after prepend',
+      () async {
+        var historyRequests = 0;
+        final initial = _makeSampleCandles(30, startMs: 1700009000000);
+        late final CandleChartController controller;
+        controller = CandleChartController(
+          initialCandles: initial,
+          timeframe: Timeframe.m5,
+          config: const CandleChartConfig(historyLoadThresholdBars: 10),
+          onLoadMoreHistory: () => historyRequests++,
+        );
 
-      // Pan far left to reach index 0.
-      controller.scrollByPixels(2000.0, plotWidth: 400.0);
-      await Future<void>.delayed(Duration.zero);
-      expect(historyRequests, 1);
+        // Pan far left to reach index 0.
+        controller.scrollByPixels(2000.0, plotWidth: 400.0);
+        await Future<void>.delayed(Duration.zero);
+        expect(historyRequests, 1);
 
-      // Subsequent pans before prepend must not re-fire continuously.
-      controller.scrollByPixels(50.0, plotWidth: 400.0);
-      await Future<void>.delayed(Duration.zero);
-      expect(historyRequests, 1);
+        // Subsequent pans before prepend must not re-fire continuously.
+        controller.scrollByPixels(50.0, plotWidth: 400.0);
+        await Future<void>.delayed(Duration.zero);
+        expect(historyRequests, 1);
 
-      // Prepending older bars re-arms pagination for the new oldest edge.
-      final older = _makeSampleCandles(
-        20,
-        startMs: initial.first.timestampMs - 20 * Timeframe.m5.durationMs,
-      );
-      controller.prependHistoricalCandles(older);
-      controller.scrollByPixels(2000.0, plotWidth: 400.0);
-      await Future<void>.delayed(Duration.zero);
-      expect(historyRequests, 2);
+        // Prepending older bars re-arms pagination for the new oldest edge.
+        final older = _makeSampleCandles(
+          20,
+          startMs: initial.first.timestampMs - 20 * Timeframe.m5.durationMs,
+        );
+        controller.prependHistoricalCandles(older);
+        controller.scrollByPixels(2000.0, plotWidth: 400.0);
+        await Future<void>.delayed(Duration.zero);
+        expect(historyRequests, 2);
 
-      controller.dispose();
-    });
+        controller.dispose();
+      },
+    );
 
     test('TickVolumeMode.cumulativeSession derives bar deltas & handles session resets', () {
       final controller = CandleChartController(
@@ -303,17 +308,20 @@ void main() {
   });
 
   group('Theme, Custom Placements, Slots & Gesture Flags', () {
-    test('FintechChartTheme supports explicit surface overrides & copyWith', () {
-      final base = FintechChartTheme.dark();
-      expect(base.surfaceBackgroundColor, const Color(0xEE222222));
+    test(
+      'FintechChartTheme supports explicit surface overrides & copyWith',
+      () {
+        final base = FintechChartTheme.dark();
+        expect(base.surfaceBackgroundColor, const Color(0xEE222222));
 
-      final custom = base.copyWith(
-        surfaceBackgroundColor: const Color(0xFF102A43),
-        surfaceTextColor: const Color(0xFFF0F4F8),
-      );
-      expect(custom.surfaceBackgroundColor, const Color(0xFF102A43));
-      expect(custom.surfaceTextColor, const Color(0xFFF0F4F8));
-    });
+        final custom = base.copyWith(
+          surfaceBackgroundColor: const Color(0xFF102A43),
+          surfaceTextColor: const Color(0xFFF0F4F8),
+        );
+        expect(custom.surfaceBackgroundColor, const Color(0xFF102A43));
+        expect(custom.surfaceTextColor, const Color(0xFFF0F4F8));
+      },
+    );
 
     testWidgets(
       'FintechCandleChart renders emptyStateBuilder, custom slots, alignment, and gesture flags',
@@ -350,38 +358,45 @@ void main() {
                 ),
                 overlayBuilder:
                     (BuildContext context, FintechChartOverlayContext info) {
-                  return Align(
-                    alignment: Alignment.bottomRight,
-                    child: Text(
-                      'Bars: ${info.controller.candleCount}',
-                      key: const ValueKey<String>('custom_hud_badge'),
-                    ),
-                  );
-                },
-                extraContextMenuItems: (
-                  BuildContext context,
-                  CandleChartRenderDetails? details,
-                ) =>
-                    <ChartContextMenuItem>[
-                  ChartContextMenuItem(
-                    label: 'Custom Action',
-                    icon: '*',
-                    onTap: () => customMenuClicked = true,
-                  ),
-                ],
+                      return Align(
+                        alignment: Alignment.bottomRight,
+                        child: Text(
+                          'Bars: ${info.controller.candleCount}',
+                          key: const ValueKey<String>('custom_hud_badge'),
+                        ),
+                      );
+                    },
+                extraContextMenuItems:
+                    (BuildContext context, CandleChartRenderDetails? details) =>
+                        <ChartContextMenuItem>[
+                          ChartContextMenuItem(
+                            label: 'Custom Action',
+                            icon: '*',
+                            onTap: () => customMenuClicked = true,
+                          ),
+                        ],
               ),
             ),
           ),
         );
         await tester.pump();
 
-        expect(find.byKey(const ValueKey<String>('empty_chart_msg')), findsOneWidget);
-        expect(find.byKey(const ValueKey<String>('custom_hud_badge')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey<String>('empty_chart_msg')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey<String>('custom_hud_badge')),
+          findsOneWidget,
+        );
 
         // Populating candles hides emptyStateBuilder cleanly.
         controller.setCandles(_makeSampleCandles(40));
         await tester.pump();
-        expect(find.byKey(const ValueKey<String>('empty_chart_msg')), findsNothing);
+        expect(
+          find.byKey(const ValueKey<String>('empty_chart_msg')),
+          findsNothing,
+        );
         expect(find.text('Bars: 40'), findsOneWidget);
 
         // Custom alignment & flags applied cleanly without layout/paint exceptions.

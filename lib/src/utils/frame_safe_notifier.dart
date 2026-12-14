@@ -24,7 +24,8 @@ mixin FrameSafeNotifier on ChangeNotifier {
 
     final binding = SchedulerBinding.instance;
     final phase = binding.schedulerPhase;
-    final inProtectedPhase = phase == SchedulerPhase.persistentCallbacks ||
+    final inProtectedPhase =
+        phase == SchedulerPhase.persistentCallbacks ||
         phase == SchedulerPhase.midFrameMicrotasks;
 
     if (!inProtectedPhase) {

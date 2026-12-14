@@ -130,17 +130,18 @@ class _ScriptEditorPanelState extends State<ScriptEditorPanel> {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: <Widget>[
-                    for (var i = 0;
-                        i < ScriptController.presets.length;
-                        i++) ...<Widget>[
+                    for (
+                      var i = 0;
+                      i < ScriptController.presets.length;
+                      i++
+                    ) ...<Widget>[
                       _ActionPill(
                         key: ValueKey<String>('script_preset_$i'),
                         label: ScriptController.presets[i].name,
                         color: widget.surfaceColor,
                         borderColor: widget.borderColor,
                         textColor: widget.foregroundColor,
-                        onTap: () =>
-                            _selectPreset(ScriptController.presets[i]),
+                        onTap: () => _selectPreset(ScriptController.presets[i]),
                       ),
                       const SizedBox(width: 6),
                     ],
@@ -475,8 +476,7 @@ class _EquitySparklinePainter extends CustomPainter {
     final path = Path();
     for (var i = 0; i < equityCurve.length; i++) {
       final x = (i / (equityCurve.length - 1)) * size.width;
-      final y =
-          size.height - ((equityCurve[i] - minEq) / span) * size.height;
+      final y = size.height - ((equityCurve[i] - minEq) / span) * size.height;
       if (i == 0) {
         path.moveTo(x, y);
       } else {

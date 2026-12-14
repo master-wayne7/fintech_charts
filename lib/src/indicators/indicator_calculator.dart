@@ -357,7 +357,10 @@ abstract final class IndicatorCalculator {
       return src;
     }
 
-    IndicatorOutput wrapMutated(List<List<double?>> nextLists, {List<IndicatorHorizontalLevel>? levels}) {
+    IndicatorOutput wrapMutated(
+      List<List<double?>> nextLists, {
+      List<IndicatorHorizontalLevel>? levels,
+    }) {
       var replacedSeries = levels != null;
       final outSeries = <IndicatorPlotSeries>[];
       for (var i = 0; i < previous.series.length; i++) {
@@ -395,10 +398,10 @@ abstract final class IndicatorCalculator {
     }
 
     IndicatorOutput fallbackFull() => compute(
-          config: config,
-          candles: candles,
-          incrementalCache: incrementalCache,
-        );
+      config: config,
+      candles: candles,
+      incrementalCache: incrementalCache,
+    );
 
     switch (config.type) {
       case IndicatorType.sma:
@@ -614,12 +617,12 @@ abstract final class IndicatorCalculator {
         final prevClose = candles[lastIdx - 1].close;
         final finalUpper =
             (basicUpper < prev2.finalUpper || prevClose > prev2.finalUpper)
-                ? basicUpper
-                : prev2.finalUpper;
+            ? basicUpper
+            : prev2.finalUpper;
         final finalLower =
             (basicLower > prev2.finalLower || prevClose < prev2.finalLower)
-                ? basicLower
-                : prev2.finalLower;
+            ? basicLower
+            : prev2.finalLower;
         var inUptrend = prev2.inUptrend;
         if (inUptrend && c.close < finalLower) {
           inUptrend = false;
@@ -837,8 +840,9 @@ abstract final class IndicatorCalculator {
             if (candles[j].low < lo) lo = candles[j].low;
           }
           final denom = hi - lo;
-          kList[lastIdx] =
-              denom <= 1e-12 ? 50.0 : ((c.close - lo) / denom) * 100.0;
+          kList[lastIdx] = denom <= 1e-12
+              ? 50.0
+              : ((c.close - lo) / denom) * 100.0;
           if (n < kPeriod + dPeriod - 1) {
             dList[lastIdx] = null;
           } else {
@@ -921,8 +925,9 @@ abstract final class IndicatorCalculator {
             devSum += (candles[j].hlc3 - mean).abs();
           }
           final meanDev = devSum / p;
-          list[lastIdx] =
-              meanDev <= 1e-12 ? 0.0 : (c.hlc3 - mean) / (0.015 * meanDev);
+          list[lastIdx] = meanDev <= 1e-12
+              ? 0.0
+              : (c.hlc3 - mean) / (0.015 * meanDev);
         }
         return wrapMutated(<List<double?>>[list]);
 
@@ -944,8 +949,9 @@ abstract final class IndicatorCalculator {
               nSum += mf;
             }
           }
-          list[lastIdx] =
-              nSum <= 1e-12 ? 100.0 : 100.0 - (100.0 / (1.0 + pSum / nSum));
+          list[lastIdx] = nSum <= 1e-12
+              ? 100.0
+              : 100.0 - (100.0 / (1.0 + pSum / nSum));
         }
         return wrapMutated(<List<double?>>[list]);
 
@@ -970,8 +976,9 @@ abstract final class IndicatorCalculator {
         final list = ensureLen(previous.series[0].values);
         final prevCum = n >= 2 ? (list[lastIdx - 1] ?? 0.0) : 0.0;
         final span = c.high - c.low;
-        final ratio =
-            span > 1e-12 ? ((c.close - c.open) / span).clamp(-1.0, 1.0) : 0.0;
+        final ratio = span > 1e-12
+            ? ((c.close - c.open) / span).clamp(-1.0, 1.0)
+            : 0.0;
         list[lastIdx] = prevCum + c.volume * ratio;
         return wrapMutated(<List<double?>>[list]);
     }
@@ -1000,7 +1007,12 @@ abstract final class IndicatorCalculator {
       n,
       (i) => (e1[i] == null || e2[i] == null) ? null : (2.0 * e1[i]! - e2[i]!),
     );
-    if (incrementalCache != null && n > period * 3 && e1[n - 2] != null && e2[n - 2] != null && e1[n - 1] != null && e2[n - 1] != null) {
+    if (incrementalCache != null &&
+        n > period * 3 &&
+        e1[n - 2] != null &&
+        e2[n - 2] != null &&
+        e1[n - 1] != null &&
+        e2[n - 1] != null) {
       incrementalCache[config.id] = _DemaTailState(
         period: period,
         length: n,
@@ -1133,8 +1145,16 @@ abstract final class IndicatorCalculator {
         ),
       ],
       levels: const <IndicatorHorizontalLevel>[
-        IndicatorHorizontalLevel(value: 70.0, color: Color(0x88EF4444), label: '70'),
-        IndicatorHorizontalLevel(value: 30.0, color: Color(0x8816A34A), label: '30'),
+        IndicatorHorizontalLevel(
+          value: 70.0,
+          color: Color(0x88EF4444),
+          label: '70',
+        ),
+        IndicatorHorizontalLevel(
+          value: 30.0,
+          color: Color(0x8816A34A),
+          label: '30',
+        ),
       ],
       yMinHint: 0.0,
       yMaxHint: 100.0,
@@ -1365,9 +1385,24 @@ abstract final class IndicatorCalculator {
       title: 'BB ($period, ${stdDevMult.toStringAsFixed(1)})',
       placement: IndicatorPlacement.overlay,
       series: <IndicatorPlotSeries>[
-        IndicatorPlotSeries(id: 'upper', label: 'Upper', values: upper, color: cBand),
-        IndicatorPlotSeries(id: 'basis', label: 'Basis', values: basis, color: cMid),
-        IndicatorPlotSeries(id: 'lower', label: 'Lower', values: lower, color: cLower),
+        IndicatorPlotSeries(
+          id: 'upper',
+          label: 'Upper',
+          values: upper,
+          color: cBand,
+        ),
+        IndicatorPlotSeries(
+          id: 'basis',
+          label: 'Basis',
+          values: basis,
+          color: cMid,
+        ),
+        IndicatorPlotSeries(
+          id: 'lower',
+          label: 'Lower',
+          values: lower,
+          color: cLower,
+        ),
       ],
       bands: <IndicatorCloudBand>[
         IndicatorCloudBand(
@@ -1418,7 +1453,12 @@ abstract final class IndicatorCalculator {
       title: 'KC ($period, ${mult.toStringAsFixed(1)})',
       placement: IndicatorPlacement.overlay,
       series: <IndicatorPlotSeries>[
-        IndicatorPlotSeries(id: 'upper', label: 'Upper', values: upper, color: cBand),
+        IndicatorPlotSeries(
+          id: 'upper',
+          label: 'Upper',
+          values: upper,
+          color: cBand,
+        ),
         IndicatorPlotSeries(
           id: 'mid',
           label: 'EMA',
@@ -1471,7 +1511,12 @@ abstract final class IndicatorCalculator {
       title: 'DC ($period)',
       placement: IndicatorPlacement.overlay,
       series: <IndicatorPlotSeries>[
-        IndicatorPlotSeries(id: 'upper', label: 'Upper', values: upper, color: cBand),
+        IndicatorPlotSeries(
+          id: 'upper',
+          label: 'Upper',
+          values: upper,
+          color: cBand,
+        ),
         IndicatorPlotSeries(
           id: 'mid',
           label: 'Basis',
@@ -1761,9 +1806,12 @@ abstract final class IndicatorCalculator {
         IndicatorCloudBand(
           upperSeriesIndex: 2,
           lowerSeriesIndex: 3,
-          fillColor: config.colorAt(2, const Color(0xFF16A34A)).withValues(alpha: 0.14),
-          bearishFillColor:
-              config.colorAt(3, const Color(0xFFEF4444)).withValues(alpha: 0.14),
+          fillColor: config
+              .colorAt(2, const Color(0xFF16A34A))
+              .withValues(alpha: 0.14),
+          bearishFillColor: config
+              .colorAt(3, const Color(0xFFEF4444))
+              .withValues(alpha: 0.14),
         ),
       ],
     );
@@ -1817,7 +1865,9 @@ abstract final class IndicatorCalculator {
       levels: <IndicatorHorizontalLevel>[
         IndicatorHorizontalLevel(
           value: r2,
-          color: config.colorAt(1, const Color(0xFF16A34A)).withValues(alpha: 0.7),
+          color: config
+              .colorAt(1, const Color(0xFF16A34A))
+              .withValues(alpha: 0.7),
           label: 'R2',
         ),
         IndicatorHorizontalLevel(
@@ -1838,7 +1888,9 @@ abstract final class IndicatorCalculator {
         ),
         IndicatorHorizontalLevel(
           value: s2,
-          color: config.colorAt(2, const Color(0xFFEF4444)).withValues(alpha: 0.7),
+          color: config
+              .colorAt(2, const Color(0xFFEF4444))
+              .withValues(alpha: 0.7),
           label: 'S2',
         ),
       ],
@@ -2226,9 +2278,7 @@ abstract final class IndicatorCalculator {
         pSum += pos[j];
         nSum += neg[j];
       }
-      out[i] = nSum <= 1e-12
-          ? 100.0
-          : 100.0 - (100.0 / (1.0 + pSum / nSum));
+      out[i] = nSum <= 1e-12 ? 100.0 : 100.0 - (100.0 / (1.0 + pSum / nSum));
     }
     return out;
   }
@@ -2257,7 +2307,9 @@ abstract final class IndicatorCalculator {
     for (var i = 0; i < n; i++) {
       final c = candles[i];
       final span = c.high - c.low;
-      final ratio = span > 1e-12 ? ((c.close - c.open) / span).clamp(-1.0, 1.0) : 0.0;
+      final ratio = span > 1e-12
+          ? ((c.close - c.open) / span).clamp(-1.0, 1.0)
+          : 0.0;
       cum += c.volume * ratio;
       out[i] = cum;
     }
@@ -2392,8 +2444,10 @@ class _SupertrendTailState {
   });
   final int period;
   final int length;
-  final ({double atr, double finalUpper, double finalLower, bool inUptrend}) prev2;
-  final ({double atr, double finalUpper, double finalLower, bool inUptrend}) last;
+  final ({double atr, double finalUpper, double finalLower, bool inUptrend})
+  prev2;
+  final ({double atr, double finalUpper, double finalLower, bool inUptrend})
+  last;
 }
 
 class _PsarTailState {

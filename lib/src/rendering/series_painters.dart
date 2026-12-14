@@ -17,7 +17,7 @@ abstract final class ChartSeriesPainter {
   /// single OHLC aggregate column so draw calls stay bounded by screen width.
   ///
   /// Optional [minBarIndex] and [maxBarIndex] restrict rendering to a subset of
-  /// bars (used by [RenderCandleChart] to cache historical bars separately from
+  /// bars (used by `RenderCandleChart` to cache historical bars separately from
   /// the live rightmost bar).
   static void paint({
     required Canvas canvas,
@@ -205,7 +205,10 @@ abstract final class ChartSeriesPainter {
       );
 
       final openY = CandlePixelGrid.snapToPixel(viewport.yForPrice(open), dpr);
-      final closeY = CandlePixelGrid.snapToPixel(viewport.yForPrice(close), dpr);
+      final closeY = CandlePixelGrid.snapToPixel(
+        viewport.yForPrice(close),
+        dpr,
+      );
       final isBull = close >= open;
 
       final bodyTop = math.min(openY, closeY);
@@ -232,8 +235,10 @@ abstract final class ChartSeriesPainter {
         final botWickY = math.max(rawHighY, rawLowY);
         final Path wp;
         if (overrideColor != null) {
-          wp = (overrideWickPaths ??= <Color, Path>{})
-              .putIfAbsent(overrideColor, Path.new);
+          wp = (overrideWickPaths ??= <Color, Path>{}).putIfAbsent(
+            overrideColor,
+            Path.new,
+          );
         } else if (isBull) {
           wp = bullWickPath!;
           bullWickCount++;
@@ -262,8 +267,10 @@ abstract final class ChartSeriesPainter {
 
       final rect = Rect.fromLTRB(left, bodyTop, right, bodyBottom);
       if (overrideColor != null) {
-        final bp = (overrideBodyPaths ??= <Color, Path>{})
-            .putIfAbsent(overrideColor, Path.new);
+        final bp = (overrideBodyPaths ??= <Color, Path>{}).putIfAbsent(
+          overrideColor,
+          Path.new,
+        );
         bp.addRect(rect);
       } else if (isBull) {
         bullBodyPath.addRect(rect);
@@ -546,14 +553,19 @@ abstract final class ChartSeriesPainter {
         strokeWidth: strokeW,
       );
       final openY = CandlePixelGrid.snapToPixel(viewport.yForPrice(open), dpr);
-      final closeY = CandlePixelGrid.snapToPixel(viewport.yForPrice(close), dpr);
+      final closeY = CandlePixelGrid.snapToPixel(
+        viewport.yForPrice(close),
+        dpr,
+      );
       final highY = CandlePixelGrid.snapToPixel(viewport.yForPrice(high), dpr);
       final lowY = CandlePixelGrid.snapToPixel(viewport.yForPrice(low), dpr);
       final isBull = close >= open;
       final Path p;
       if (overrideColor != null) {
-        p = (overridePaths ??= <Color, Path>{})
-            .putIfAbsent(overrideColor, Path.new);
+        p = (overridePaths ??= <Color, Path>{}).putIfAbsent(
+          overrideColor,
+          Path.new,
+        );
       } else if (isBull) {
         p = bullPath;
         bullCount++;
@@ -662,10 +674,12 @@ abstract final class ChartSeriesPainter {
     final endIdx = math.min(rawEnd, maxBarIndex ?? candles.length - 1);
     if (startIdx > endIdx) return;
 
-    final basePrice = viewport.scaleAnchorPrice ??
+    final basePrice =
+        viewport.scaleAnchorPrice ??
         (viewport.minPrice + viewport.maxPrice) * 0.5;
-    final baseY =
-        viewport.yForPrice(basePrice).clamp(plotRect.top, plotRect.bottom);
+    final baseY = viewport
+        .yForPrice(basePrice)
+        .clamp(plotRect.top, plotRect.bottom);
 
     final dpr = layout.devicePixelRatio;
     final path = Path();
@@ -750,18 +764,8 @@ abstract final class ChartSeriesPainter {
         ..close();
 
       final upperClip = viewport.invertedScale
-          ? Rect.fromLTRB(
-              plotRect.left,
-              baseY,
-              plotRect.right,
-              plotRect.bottom,
-            )
-          : Rect.fromLTRB(
-              plotRect.left,
-              plotRect.top,
-              plotRect.right,
-              baseY,
-            );
+          ? Rect.fromLTRB(plotRect.left, baseY, plotRect.right, plotRect.bottom)
+          : Rect.fromLTRB(plotRect.left, plotRect.top, plotRect.right, baseY);
       canvas.save();
       canvas.clipRect(upperClip);
       canvas.drawPath(
@@ -787,12 +791,7 @@ abstract final class ChartSeriesPainter {
       canvas.restore();
 
       final lowerClip = viewport.invertedScale
-          ? Rect.fromLTRB(
-              plotRect.left,
-              plotRect.top,
-              plotRect.right,
-              baseY,
-            )
+          ? Rect.fromLTRB(plotRect.left, plotRect.top, plotRect.right, baseY)
           : Rect.fromLTRB(
               plotRect.left,
               baseY,
@@ -866,7 +865,10 @@ abstract final class ChartSeriesPainter {
       required bool isBull,
       Color? overrideColor,
     }) {
-      final closeY = CandlePixelGrid.snapToPixel(viewport.yForPrice(close), dpr);
+      final closeY = CandlePixelGrid.snapToPixel(
+        viewport.yForPrice(close),
+        dpr,
+      );
       final left = CandlePixelGrid.snapToPixel(cx - halfW, dpr);
       final right = math.max(
         left + 1.0 / dpr,
@@ -915,9 +917,7 @@ abstract final class ChartSeriesPainter {
         final ov = (barColorOverrides != null && i < barColorOverrides.length)
             ? barColorOverrides[i]
             : null;
-        final dist = viewport.invertedScale
-            ? (baseRef - c.close)
-            : c.close;
+        final dist = viewport.invertedScale ? (baseRef - c.close) : c.close;
         if (curCol != col) {
           flushCol();
           curCol = col;

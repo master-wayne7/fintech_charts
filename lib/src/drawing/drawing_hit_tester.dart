@@ -46,8 +46,7 @@ abstract final class DrawingHitTester {
       PointerDeviceKind.mouse ||
       PointerDeviceKind.trackpad ||
       PointerDeviceKind.invertedStylus ||
-      PointerDeviceKind.unknown =>
-        10.0,
+      PointerDeviceKind.unknown => 10.0,
     };
   }
 
@@ -67,7 +66,7 @@ abstract final class DrawingHitTester {
     final orderedAsc = assumeSortedAscending
         ? drawings
         : (List<ChartDrawingData>.of(drawings)
-          ..sort((a, b) => a.zIndex.compareTo(b.zIndex)));
+            ..sort((a, b) => a.zIndex.compareTo(b.zIndex)));
 
     // Prioritize the currently selected drawing's anchor handles first so
     // closely overlapping drawings don't steal handle drags.
@@ -225,16 +224,16 @@ abstract final class DrawingHitTester {
         return null;
 
       case DrawingType.rectangle ||
-            DrawingType.fibonacciRetracement ||
-            DrawingType.gannBox ||
-            DrawingType.gannSquare ||
-            DrawingType.gannSquareFixed ||
-            DrawingType.measure ||
-            DrawingType.priceRange ||
-            DrawingType.dateRange ||
-            DrawingType.datePriceRange ||
-            DrawingType.longPosition ||
-            DrawingType.shortPosition:
+          DrawingType.fibonacciRetracement ||
+          DrawingType.gannBox ||
+          DrawingType.gannSquare ||
+          DrawingType.gannSquareFixed ||
+          DrawingType.measure ||
+          DrawingType.priceRange ||
+          DrawingType.dateRange ||
+          DrawingType.datePriceRange ||
+          DrawingType.longPosition ||
+          DrawingType.shortPosition:
         if (pts.length < 2) return null;
         final rect = Rect.fromPoints(pts[0], pts[1]);
         if (d.style.showBackground &&
@@ -278,7 +277,8 @@ abstract final class DrawingHitTester {
 
       case DrawingType.triangle:
         if (pts.length < 3) return null;
-        if (d.style.showBackground && _isPointInTriangle(pos, pts[0], pts[1], pts[2])) {
+        if (d.style.showBackground &&
+            _isPointInTriangle(pos, pts[0], pts[1], pts[2])) {
           return DrawingHitResult(
             drawing: d,
             part: DrawingHitPart.body,
@@ -327,14 +327,14 @@ abstract final class DrawingHitTester {
         return null;
 
       case DrawingType.fibonacciExtension ||
-            DrawingType.elliotImpulse ||
-            DrawingType.elliotCorrection ||
-            DrawingType.elliotTriangle ||
-            DrawingType.elliotDoubleCombo ||
-            DrawingType.elliotTripleCombo ||
-            DrawingType.brush ||
-            DrawingType.path ||
-            DrawingType.gannFan:
+          DrawingType.elliotImpulse ||
+          DrawingType.elliotCorrection ||
+          DrawingType.elliotTriangle ||
+          DrawingType.elliotDoubleCombo ||
+          DrawingType.elliotTripleCombo ||
+          DrawingType.brush ||
+          DrawingType.path ||
+          DrawingType.gannFan:
         if (pts.length < 2) return null;
         var minSegDist = double.infinity;
         for (var i = 1; i < pts.length; i++) {
@@ -351,10 +351,10 @@ abstract final class DrawingHitTester {
         return null;
 
       case DrawingType.text ||
-            DrawingType.anchorText ||
-            DrawingType.arrowMarkUp ||
-            DrawingType.arrowMarkDown ||
-            DrawingType.anchoredVwap:
+          DrawingType.anchorText ||
+          DrawingType.arrowMarkUp ||
+          DrawingType.arrowMarkDown ||
+          DrawingType.anchoredVwap:
         final dist = (pos - pts[0]).distance;
         if (dist <= math.max(threshold, 20.0)) {
           return DrawingHitResult(
@@ -372,8 +372,10 @@ abstract final class DrawingHitTester {
     final ab = b - a;
     final lenSq = ab.dx * ab.dx + ab.dy * ab.dy;
     if (lenSq <= 1e-9) return (p - a).distance;
-    final t = (((p.dx - a.dx) * ab.dx + (p.dy - a.dy) * ab.dy) / lenSq)
-        .clamp(0.0, 1.0);
+    final t = (((p.dx - a.dx) * ab.dx + (p.dy - a.dy) * ab.dy) / lenSq).clamp(
+      0.0,
+      1.0,
+    );
     final proj = Offset(a.dx + t * ab.dx, a.dy + t * ab.dy);
     return (p - proj).distance;
   }

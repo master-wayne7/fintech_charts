@@ -34,7 +34,7 @@ class _TextCacheKey {
 class ChartTextPainterCache {
   /// Creates a cache holding at most [maxEntries] laid-out [TextPainter]s.
   ChartTextPainterCache({this.maxEntries = 256})
-      : assert(maxEntries > 0, 'maxEntries must be positive');
+    : assert(maxEntries > 0, 'maxEntries must be positive');
 
   /// Maximum number of cached [TextPainter] entries.
   final int maxEntries;

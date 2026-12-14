@@ -342,7 +342,8 @@ class _ChartTopTrayState extends State<ChartTopTray> {
                       ),
                     _TrayPill(
                       key: const ValueKey<String>('custom_tf_apply'),
-                      label: 'Apply ${Timeframe(_customValue, _customUnit).label}',
+                      label:
+                          'Apply ${Timeframe(_customValue, _customUnit).label}',
                       active: true,
                       surfaceColor: widget.surfaceColor,
                       borderColor: widget.borderColor,
@@ -646,8 +647,8 @@ class _ChartStyleMenuButtonState extends State<ChartStyleMenuButton> {
             color: _portal.isShowing
                 ? widget.accentColor
                 : (widget.showBorder
-                    ? widget.borderColor
-                    : const Color(0x00000000)),
+                      ? widget.borderColor
+                      : const Color(0x00000000)),
           ),
         ),
         child: Text(

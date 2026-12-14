@@ -80,11 +80,11 @@ class TradeOverlayController extends ChangeNotifier with FrameSafeNotifier {
     this.showPositions = true,
     this.showExecutions = true,
     this.showAlerts = true,
-  })  : _orders = List<ChartTradeOrder>.of(orders),
-        _positions = List<ChartTradePosition>.of(positions),
-        _executions = List<ChartTradeExecution>.of(executions),
-        _alerts = List<ChartPriceAlert>.of(alerts),
-        _basketLegs = List<ChartBasketLeg>.of(basketLegs);
+  }) : _orders = List<ChartTradeOrder>.of(orders),
+       _positions = List<ChartTradePosition>.of(positions),
+       _executions = List<ChartTradeExecution>.of(executions),
+       _alerts = List<ChartPriceAlert>.of(alerts),
+       _basketLegs = List<ChartBasketLeg>.of(basketLegs);
 
   final List<ChartTradeOrder> _orders;
   final List<ChartTradePosition> _positions;
@@ -166,7 +166,8 @@ class TradeOverlayController extends ChangeNotifier with FrameSafeNotifier {
       <String, TradeExecutionGroup>{};
 
   /// Current active orders.
-  List<ChartTradeOrder> get orders => List<ChartTradeOrder>.unmodifiable(_orders);
+  List<ChartTradeOrder> get orders =>
+      List<ChartTradeOrder>.unmodifiable(_orders);
 
   /// Current open positions.
   List<ChartTradePosition> get positions =>
@@ -177,13 +178,14 @@ class TradeOverlayController extends ChangeNotifier with FrameSafeNotifier {
       List<ChartTradeExecution>.unmodifiable(_executions);
 
   /// Current price alerts.
-  List<ChartPriceAlert> get alerts => List<ChartPriceAlert>.unmodifiable(_alerts);
+  List<ChartPriceAlert> get alerts =>
+      List<ChartPriceAlert>.unmodifiable(_alerts);
 
   /// Current basket legs.
   List<ChartBasketLeg> get basketLegs =>
       List<ChartBasketLeg>.unmodifiable(_basketLegs);
 
-  /// Currently selected execution group for [TradeExecutionDetailsCard].
+  /// Currently selected execution group for `TradeExecutionDetailsCard`.
   TradeExecutionGroup? get selectedExecutionGroup => _selectedExecutionGroup;
 
   /// Replaces all orders.

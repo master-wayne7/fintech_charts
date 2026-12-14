@@ -8,8 +8,8 @@ import '../models/chart_type.dart';
 class VisibleBarRange {
   /// Creates a [VisibleBarRange].
   const VisibleBarRange(this.firstIndex, this.lastIndex)
-      : assert(firstIndex >= 0),
-        assert(lastIndex >= firstIndex);
+    : assert(firstIndex >= 0),
+      assert(lastIndex >= firstIndex);
 
   /// First visible bar index.
   final int firstIndex;
@@ -44,8 +44,8 @@ class ChartViewport {
     this.scaleMode = PriceScaleMode.linear,
     this.invertedScale = false,
     this.scaleAnchorPrice,
-  })  : assert(barSpacing > 0),
-        assert(maxPrice > minPrice);
+  }) : assert(barSpacing > 0),
+       assert(maxPrice > minPrice);
 
   /// Screen-space rectangle where candles/drawings are painted.
   final Rect plotRect;
@@ -81,7 +81,7 @@ class ChartViewport {
   bool get _useLogScale =>
       isLogScale || scaleMode == PriceScaleMode.logarithmic;
 
-  /// Number of bars that fit horizontally across [plotRect.width].
+  /// Number of bars that fit horizontally across `plotRect.width`.
   double get visibleBarCapacity => plotRect.width / barSpacing;
 
   /// Fractional index aligned with `plotRect.left`.
@@ -175,7 +175,7 @@ class ChartCoordinateMapper {
   /// Optional market-hours calendar for session-aware extrapolation.
   final MarketHours? marketHours;
 
-  /// Computes the inclusive range of [candles] intersecting [viewport.plotRect].
+  /// Computes the inclusive range of [candles] intersecting `viewport.plotRect`.
   ///
   /// Returns `null` when [candles] is empty or all candles lie off-screen.
   VisibleBarRange? visibleBarRange() {
@@ -194,9 +194,7 @@ class ChartCoordinateMapper {
   }
 
   /// Computes `(minLow, maxHigh)` over the visible range (or fallback window).
-  (double, double) computeVisibleHighLow({
-    double paddingFraction = 0.08,
-  }) {
+  (double, double) computeVisibleHighLow({double paddingFraction = 0.08}) {
     if (candles.isEmpty) return (0.0, 100.0);
 
     final range = visibleBarRange();

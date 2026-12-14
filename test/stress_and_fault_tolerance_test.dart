@@ -20,145 +20,145 @@ List<Candle> _baseCandles(int count, {int startMs = 1700000000000}) {
 
 void main() {
   group('Fault Tolerance & Input Sanitization', () {
-    test(
-      'filters NaN/Infinity/negative ticks, fixes inverted H/L, and maintains chronological order on late ticks',
-      () {
-        final ctrl = CandleChartController(
-          initialCandles: _baseCandles(10),
-          timeframe: Timeframe.m1,
-        );
-        final lastTs = ctrl.candles.last.timestampMs;
-
-        // Invalid NaN / Infinity / negative timestamps are safely ignored.
-        ctrl.appendOrUpdateLiveCandle(
-          Candle(
-            timestampMs: lastTs + Timeframe.m1.durationMs,
-            open: 100,
-            high: double.nan,
-            low: 99,
-            close: 100,
-          ),
-        );
-        ctrl.appendOrUpdateLiveCandle(
-          Candle(
-            timestampMs: lastTs + Timeframe.m1.durationMs,
-            open: double.infinity,
-            high: 105,
-            low: 99,
-            close: 100,
-          ),
-        );
-        ctrl.appendOrUpdateLiveCandle(
-          const Candle(
-            timestampMs: -1,
-            open: 100,
-            high: 101,
-            low: 99,
-            close: 100,
-          ),
-        );
-        expect(ctrl.candleCount, 10);
-
-        // Inverted high/low gets sanitized on ingest.
-        ctrl.appendOrUpdateLiveCandle(
-          Candle(
-            timestampMs: lastTs + Timeframe.m1.durationMs,
-            open: 110,
-            high: 105, // deliberately below open/close
-            low: 115, // deliberately above open/close
-            close: 112,
-            volume: 200,
-          ),
-        );
-        expect(ctrl.candleCount, 11);
-        expect(ctrl.latestCandle!.high, closeTo(115.0, 1e-9));
-        expect(ctrl.latestCandle!.low, closeTo(105.0, 1e-9));
-
-        // Out-of-order late bar merges cleanly in sorted timestamp order.
-        final midGapTs = ctrl.candles[4].timestampMs + 30000;
-        ctrl.appendOrUpdateLiveCandle(
-          Candle(
-            timestampMs: midGapTs,
-            open: 103,
-            high: 104,
-            low: 102,
-            close: 103.5,
-          ),
-        );
-        expect(ctrl.candleCount, 12);
-        for (var i = 1; i < ctrl.candles.length; i++) {
-          expect(
-            ctrl.candles[i].timestampMs,
-            greaterThan(ctrl.candles[i - 1].timestampMs),
-          );
-        }
-
-        // Replacing an older bar by exact timestamp updates without duplicating.
-        ctrl.appendOrUpdateLiveCandle(
-          Candle(
-            timestampMs: midGapTs,
-            open: 103,
-            high: 109,
-            low: 101,
-            close: 108,
-          ),
-        );
-        expect(ctrl.candleCount, 12);
-        expect(ctrl.candles[5].close, closeTo(108.0, 1e-9));
-
-        ctrl.dispose();
-      },
-    );
-
-    test('incremental Heikin-Ashi tail updates match full series computation', () {
-      final initial = _baseCandles(25);
+    test('filters NaN/Infinity/negative ticks, fixes inverted H/L, and maintains chronological order on late ticks', () {
       final ctrl = CandleChartController(
-        initialCandles: initial,
+        initialCandles: _baseCandles(10),
         timeframe: Timeframe.m1,
-        chartType: CandleChartType.heikinAshi,
       );
-
       final lastTs = ctrl.candles.last.timestampMs;
-      // Mutate tail bar several times + append 3 new bars
+
+      // Invalid NaN / Infinity / negative timestamps are safely ignored.
       ctrl.appendOrUpdateLiveCandle(
         Candle(
-          timestampMs: lastTs,
-          open: 105,
-          high: 120,
-          low: 100,
-          close: 118,
-          volume: 1500,
+          timestampMs: lastTs + Timeframe.m1.durationMs,
+          open: 100,
+          high: double.nan,
+          low: 99,
+          close: 100,
         ),
       );
       ctrl.appendOrUpdateLiveCandle(
         Candle(
           timestampMs: lastTs + Timeframe.m1.durationMs,
-          open: 118,
-          high: 122,
-          low: 114,
-          close: 116,
-          volume: 900,
+          open: double.infinity,
+          high: 105,
+          low: 99,
+          close: 100,
         ),
       );
       ctrl.appendOrUpdateLiveCandle(
-        Candle(
-          timestampMs: lastTs + Timeframe.m1.durationMs * 2,
-          open: 116,
-          high: 119,
-          low: 110,
-          close: 111,
-          volume: 1100,
+        const Candle(
+          timestampMs: -1,
+          open: 100,
+          high: 101,
+          low: 99,
+          close: 100,
         ),
       );
+      expect(ctrl.candleCount, 10);
 
-      final expected = CandleSeriesTransform.toHeikinAshi(ctrl.candles);
-      expect(ctrl.displayCandles.length, expected.length);
-      for (var i = 0; i < expected.length; i++) {
-        expect(ctrl.displayCandles[i], expected[i]);
+      // Inverted high/low gets sanitized on ingest.
+      ctrl.appendOrUpdateLiveCandle(
+        Candle(
+          timestampMs: lastTs + Timeframe.m1.durationMs,
+          open: 110,
+          high: 105, // deliberately below open/close
+          low: 115, // deliberately above open/close
+          close: 112,
+          volume: 200,
+        ),
+      );
+      expect(ctrl.candleCount, 11);
+      expect(ctrl.latestCandle!.high, closeTo(115.0, 1e-9));
+      expect(ctrl.latestCandle!.low, closeTo(105.0, 1e-9));
+
+      // Out-of-order late bar merges cleanly in sorted timestamp order.
+      final midGapTs = ctrl.candles[4].timestampMs + 30000;
+      ctrl.appendOrUpdateLiveCandle(
+        Candle(
+          timestampMs: midGapTs,
+          open: 103,
+          high: 104,
+          low: 102,
+          close: 103.5,
+        ),
+      );
+      expect(ctrl.candleCount, 12);
+      for (var i = 1; i < ctrl.candles.length; i++) {
+        expect(
+          ctrl.candles[i].timestampMs,
+          greaterThan(ctrl.candles[i - 1].timestampMs),
+        );
       }
+
+      // Replacing an older bar by exact timestamp updates without duplicating.
+      ctrl.appendOrUpdateLiveCandle(
+        Candle(
+          timestampMs: midGapTs,
+          open: 103,
+          high: 109,
+          low: 101,
+          close: 108,
+        ),
+      );
+      expect(ctrl.candleCount, 12);
+      expect(ctrl.candles[5].close, closeTo(108.0, 1e-9));
 
       ctrl.dispose();
     });
+
+    test(
+      'incremental Heikin-Ashi tail updates match full series computation',
+      () {
+        final initial = _baseCandles(25);
+        final ctrl = CandleChartController(
+          initialCandles: initial,
+          timeframe: Timeframe.m1,
+          chartType: CandleChartType.heikinAshi,
+        );
+
+        final lastTs = ctrl.candles.last.timestampMs;
+        // Mutate tail bar several times + append 3 new bars
+        ctrl.appendOrUpdateLiveCandle(
+          Candle(
+            timestampMs: lastTs,
+            open: 105,
+            high: 120,
+            low: 100,
+            close: 118,
+            volume: 1500,
+          ),
+        );
+        ctrl.appendOrUpdateLiveCandle(
+          Candle(
+            timestampMs: lastTs + Timeframe.m1.durationMs,
+            open: 118,
+            high: 122,
+            low: 114,
+            close: 116,
+            volume: 900,
+          ),
+        );
+        ctrl.appendOrUpdateLiveCandle(
+          Candle(
+            timestampMs: lastTs + Timeframe.m1.durationMs * 2,
+            open: 116,
+            high: 119,
+            low: 110,
+            close: 111,
+            volume: 1100,
+          ),
+        );
+
+        final expected = CandleSeriesTransform.toHeikinAshi(ctrl.candles);
+        expect(ctrl.displayCandles.length, expected.length);
+        for (var i = 0; i < expected.length; i++) {
+          expect(ctrl.displayCandles[i], expected[i]);
+        }
+
+        ctrl.dispose();
+      },
+    );
   });
 
   group('High-Frequency Ingestion, Coalescing & Multi-Tool Stress', () {
@@ -257,7 +257,9 @@ void main() {
         expect(chartCtrl.candleCount, 400 + 199);
 
         // Simulate mouse hover gestures across the plot with 35+ drawings loaded.
-        final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        final gesture = await tester.createGesture(
+          kind: PointerDeviceKind.mouse,
+        );
         await gesture.addPointer(location: const Offset(300, 200));
         addTearDown(gesture.removePointer);
         await tester.pump();

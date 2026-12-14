@@ -119,7 +119,9 @@ class CrossHairRenderObject extends RenderBox {
   /// Whether to paint the `+` quick-order button left of the Y-axis pill.
   bool showQuickOrderButton;
 
-  final ChartTextPainterCache _textCache = ChartTextPainterCache(maxEntries: 64);
+  final ChartTextPainterCache _textCache = ChartTextPainterCache(
+    maxEntries: 64,
+  );
   final Paint _linePaint = Paint()..style = PaintingStyle.stroke;
   final Paint _pillPaint = Paint()..style = PaintingStyle.fill;
 
@@ -265,8 +267,10 @@ class CrossHairRenderObject extends RenderBox {
 
       if (showQuickOrderButton) {
         final btnSize = pillH;
-        final btnLeft =
-            math.max(plotRect.left + 2.0, yAxisRect.left - btnSize - 2.0);
+        final btnLeft = math.max(
+          plotRect.left + 2.0,
+          yAxisRect.left - btnSize - 2.0,
+        );
         final btnRect = Rect.fromLTWH(btnLeft, pillTop, btnSize, btnSize);
         _pillPaint.color = _theme.ltpLineColor;
         canvas.drawOval(btnRect, _pillPaint);
@@ -291,7 +295,9 @@ class CrossHairRenderObject extends RenderBox {
 
     // 3. X-axis timestamp pill
     final xAxisRect = details.xAxisRect;
-    if (xAxisRect.width > 0 && xAxisRect.height > 0 && state.snappedTimeMs != 0) {
+    if (xAxisRect.width > 0 &&
+        xAxisRect.height > 0 &&
+        state.snappedTimeMs != 0) {
       final local = DateTime.fromMillisecondsSinceEpoch(
         state.snappedTimeMs + utcOffsetMinutes * Duration.millisecondsPerMinute,
         isUtc: true,
@@ -319,7 +325,10 @@ class CrossHairRenderObject extends RenderBox {
       );
       _pillPaint.color = _theme.crosshairPillColor;
       canvas.drawRRect(pillRect, _pillPaint);
-      tp.paint(canvas, Offset(pillLeft + 6.0, pillTop + (pillH - tp.height) * 0.5));
+      tp.paint(
+        canvas,
+        Offset(pillLeft + 6.0, pillTop + (pillH - tp.height) * 0.5),
+      );
     }
 
     _controller.setAxisPillRects(

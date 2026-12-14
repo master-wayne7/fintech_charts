@@ -158,7 +158,7 @@ final class ChartPointerPanZoomEndEvent extends ChartPointerEvent {
 typedef ChartPointerEventCallback = void Function(ChartPointerEvent event);
 
 /// Normalizes raw Flutter pointer, hover, wheel, and trackpad pan/zoom events
-/// before the [GestureArena] can swallow them.
+/// before the gesture arena can swallow them.
 class ChartPointerListener extends StatelessWidget {
   /// Creates a [ChartPointerListener].
   const ChartPointerListener({

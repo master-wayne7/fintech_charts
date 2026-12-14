@@ -73,8 +73,11 @@ class ObjectTreePanel extends StatelessWidget {
         builder: (BuildContext context, _) {
           final cfg = chartController.config;
           final indConfigs = indicatorController.configs;
-          final drawings = drawController.drawings.reversed.toList(growable: false);
-          final compares = compareController?.series ?? const <CompareSymbolSeries>[];
+          final drawings = drawController.drawings.reversed.toList(
+            growable: false,
+          );
+          final compares =
+              compareController?.series ?? const <CompareSymbolSeries>[];
 
           return ListView(
             padding: const EdgeInsets.all(10),
@@ -117,7 +120,9 @@ class ObjectTreePanel extends StatelessWidget {
                   _TreeRow(
                     key: ValueKey<String>('tree_compare_${s.id}'),
                     title: s.symbol,
-                    subtitle: s.normalizeToPercentage ? '% Normalized' : 'Raw Price',
+                    subtitle: s.normalizeToPercentage
+                        ? '% Normalized'
+                        : 'Raw Price',
                     colorDot: s.color,
                     visible: s.visible,
                     surfaceColor: surfaceColor,
@@ -141,7 +146,9 @@ class ObjectTreePanel extends StatelessWidget {
                     key: ValueKey<String>('tree_ind_${c.id}'),
                     title: '${c.type.shortName} ${c.params.values.join("/")}',
                     subtitle: c.type.displayName,
-                    colorDot: c.colors.isNotEmpty ? c.colors.first : accentColor,
+                    colorDot: c.colors.isNotEmpty
+                        ? c.colors.first
+                        : accentColor,
                     visible: c.visible,
                     surfaceColor: surfaceColor,
                     borderColor: borderColor,
@@ -202,10 +209,7 @@ class ObjectTreePanel extends StatelessWidget {
   Widget _emptyHint(String msg) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Text(
-        msg,
-        style: TextStyle(color: mutedColor, fontSize: 11),
-      ),
+      child: Text(msg, style: TextStyle(color: mutedColor, fontSize: 11)),
     );
   }
 }
@@ -301,8 +305,7 @@ class _TreeRow extends StatelessWidget {
             ),
             if (onBringFront != null)
               _IconAction('↑', mutedColor, onBringFront!),
-            if (onSendBack != null)
-              _IconAction('↓', mutedColor, onSendBack!),
+            if (onSendBack != null) _IconAction('↓', mutedColor, onSendBack!),
             if (locked != null && onToggleLock != null)
               _IconAction(
                 locked! ? '🔒' : '🔓',

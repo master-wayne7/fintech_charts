@@ -124,13 +124,13 @@ class Candle {
 
   /// Serializes this candle to a JSON-compatible map.
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'timestampMs': timestampMs,
-        'open': open,
-        'high': high,
-        'low': low,
-        'close': close,
-        'volume': volume,
-      };
+    'timestampMs': timestampMs,
+    'open': open,
+    'high': high,
+    'low': low,
+    'close': close,
+    'volume': volume,
+  };
 
   @override
   bool operator ==(Object other) {
@@ -145,8 +145,7 @@ class Candle {
   }
 
   @override
-  int get hashCode =>
-      Object.hash(timestampMs, open, high, low, close, volume);
+  int get hashCode => Object.hash(timestampMs, open, high, low, close, volume);
 }
 
 /// Volume interpretation mode when aggregating raw ticks into candle bars.
@@ -179,8 +178,9 @@ class MarketTick {
     final rawTs = json[timestampKey];
     final ts = rawTs is num ? rawTs.toInt() : int.parse(rawTs.toString());
     final rawPrice = json[priceKey];
-    final price =
-        rawPrice is num ? rawPrice.toDouble() : double.parse(rawPrice.toString());
+    final price = rawPrice is num
+        ? rawPrice.toDouble()
+        : double.parse(rawPrice.toString());
     final rawVol = json[volumeKey];
     final vol = rawVol == null
         ? 0.0
@@ -207,13 +207,13 @@ class MarketTick {
 
   /// Converts this tick into a single-point OHLCV [Candle] at [barTimestampMs].
   Candle toCandle({int? barTimestampMs}) => Candle(
-        timestampMs: barTimestampMs ?? timestampMs,
-        open: price,
-        high: price,
-        low: price,
-        close: price,
-        volume: volume,
-      );
+    timestampMs: barTimestampMs ?? timestampMs,
+    open: price,
+    high: price,
+    low: price,
+    close: price,
+    volume: volume,
+  );
 
   @override
   bool operator ==(Object other) {
@@ -229,14 +229,7 @@ class MarketTick {
 }
 
 /// Time unit for a chart [Timeframe].
-enum TimeframeUnit {
-  second,
-  minute,
-  hour,
-  day,
-  week,
-  month,
-}
+enum TimeframeUnit { second, minute, hour, day, week, month }
 
 /// Represents a candle bar interval (e.g., `1m`, `5m`, `1h`, `1D`).
 class Timeframe {
@@ -364,9 +357,9 @@ class MarketHours {
       DateTime.friday,
     },
   }) : assert(
-          closeMinutesFromMidnight > openMinutesFromMidnight,
-          'closeMinutesFromMidnight must exceed openMinutesFromMidnight',
-        );
+         closeMinutesFromMidnight > openMinutesFromMidnight,
+         'closeMinutesFromMidnight must exceed openMinutesFromMidnight',
+       );
 
   /// Indian equity market hours (NSE/BSE: 09:15–15:30 IST, UTC+05:30, Mon–Fri).
   static const MarketHours indiaEquities = MarketHours();
@@ -440,7 +433,8 @@ class MarketHours {
     }
 
     final local = _toExchangeLocal(timestampMs);
-    final dayStartUtcMs = DateTime.utc(
+    final dayStartUtcMs =
+        DateTime.utc(
           local.year,
           local.month,
           local.day,
@@ -451,7 +445,8 @@ class MarketHours {
       return dayStartUtcMs;
     }
 
-    final sessOpenMs = dayStartUtcMs +
+    final sessOpenMs =
+        dayStartUtcMs +
         openMinutesFromMidnight * Duration.millisecondsPerMinute;
     if (timestampMs >= sessOpenMs) {
       final offset = timestampMs - sessOpenMs;
@@ -472,8 +467,7 @@ class MarketHours {
 
     // For daily+ bars or 24/7 continuous markets, avoid per-bar stepping if
     // tradingWeekdays includes all 7 days; for 5-day daily bars, skip weekends.
-    if (tradingWeekdays.length == 7 &&
-        sessionDurationMinutes == 24 * 60) {
+    if (tradingWeekdays.length == 7 && sessionDurationMinutes == 24 * 60) {
       return anchorTimestampMs + (barDelta * tfMs).round();
     }
 
@@ -570,15 +564,18 @@ class MarketHours {
     var cursor = start;
     while (cursor < end) {
       final local = _toExchangeLocal(cursor);
-      final dayStartUtcMs = DateTime.utc(
+      final dayStartUtcMs =
+          DateTime.utc(
             local.year,
             local.month,
             local.day,
           ).millisecondsSinceEpoch -
           utcOffsetMinutes * Duration.millisecondsPerMinute;
-      final sessOpen = dayStartUtcMs +
+      final sessOpen =
+          dayStartUtcMs +
           openMinutesFromMidnight * Duration.millisecondsPerMinute;
-      final sessClose = dayStartUtcMs +
+      final sessClose =
+          dayStartUtcMs +
           closeMinutesFromMidnight * Duration.millisecondsPerMinute;
       final nextDayStart = dayStartUtcMs + Duration.millisecondsPerDay;
 
@@ -608,16 +605,20 @@ class MarketHours {
   }) {
     final local = _toExchangeLocal(utcMs);
     for (var dayShift = 0; dayShift < 14; dayShift++) {
-      final baseDay = DateTime.utc(local.year, local.month, local.day).add(
-        Duration(days: forward ? dayShift : -dayShift),
-      );
+      final baseDay = DateTime.utc(
+        local.year,
+        local.month,
+        local.day,
+      ).add(Duration(days: forward ? dayShift : -dayShift));
       if (!tradingWeekdays.contains(baseDay.weekday)) continue;
 
-      final dayUtcMs = baseDay.millisecondsSinceEpoch -
+      final dayUtcMs =
+          baseDay.millisecondsSinceEpoch -
           utcOffsetMinutes * Duration.millisecondsPerMinute;
-      final openMs = dayUtcMs +
-          openMinutesFromMidnight * Duration.millisecondsPerMinute;
-      final closeEdgeMs = dayUtcMs +
+      final openMs =
+          dayUtcMs + openMinutesFromMidnight * Duration.millisecondsPerMinute;
+      final closeEdgeMs =
+          dayUtcMs +
           closeMinutesFromMidnight * Duration.millisecondsPerMinute -
           tfMs;
 

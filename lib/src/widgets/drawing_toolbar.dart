@@ -243,25 +243,29 @@ class _ChartDrawingToolbarState extends State<ChartDrawingToolbar> {
           ),
           _ToolbarGlyphButton(
             key: const ValueKey<String>('toolbar_lock_all'),
-            semanticsLabel:
-                widget.drawController.lockAll ? 'Unlock all' : 'Lock all',
+            semanticsLabel: widget.drawController.lockAll
+                ? 'Unlock all'
+                : 'Lock all',
             glyph: _ToolbarGlyph.lock,
             active: widget.drawController.lockAll,
             activeColor: widget.activeColor,
             foregroundColor: widget.foregroundColor,
-            onPressed: () =>
-                widget.drawController.setAllLocked(!widget.drawController.lockAll),
+            onPressed: () => widget.drawController.setAllLocked(
+              !widget.drawController.lockAll,
+            ),
           ),
           _ToolbarGlyphButton(
             key: const ValueKey<String>('toolbar_hide_all'),
-            semanticsLabel:
-                widget.drawController.hideAll ? 'Show drawings' : 'Hide drawings',
+            semanticsLabel: widget.drawController.hideAll
+                ? 'Show drawings'
+                : 'Hide drawings',
             glyph: _ToolbarGlyph.eye,
             active: widget.drawController.hideAll,
             activeColor: widget.activeColor,
             foregroundColor: widget.foregroundColor,
-            onPressed: () =>
-                widget.drawController.setAllHidden(!widget.drawController.hideAll),
+            onPressed: () => widget.drawController.setAllHidden(
+              !widget.drawController.hideAll,
+            ),
           ),
           _ToolbarGlyphButton(
             key: const ValueKey<String>('toolbar_keep_drawing'),
@@ -272,15 +276,17 @@ class _ChartDrawingToolbarState extends State<ChartDrawingToolbar> {
             active: widget.builderController.stayInTool,
             activeColor: widget.activeColor,
             foregroundColor: widget.foregroundColor,
-            onPressed: () => widget.builderController
-                .setStayInTool(!widget.builderController.stayInTool),
+            onPressed: () => widget.builderController.setStayInTool(
+              !widget.builderController.stayInTool,
+            ),
           ),
           _ToolbarGlyphButton(
             key: const ValueKey<String>('toolbar_undo'),
             semanticsLabel: 'Undo',
             glyph: _ToolbarGlyph.undo,
             active: false,
-            enabled: widget.drawController.canUndo ||
+            enabled:
+                widget.drawController.canUndo ||
                 widget.builderController.draftAnchors.isNotEmpty,
             activeColor: widget.activeColor,
             foregroundColor: widget.foregroundColor,
@@ -388,8 +394,9 @@ class _ChartDrawingToolbarState extends State<ChartDrawingToolbar> {
                             Text(
                               'Star tools to pin',
                               style: TextStyle(
-                                color: widget.foregroundColor
-                                    .withValues(alpha: 0.6),
+                                color: widget.foregroundColor.withValues(
+                                  alpha: 0.6,
+                                ),
                                 fontSize: 11,
                               ),
                             )
@@ -408,17 +415,18 @@ class _ChartDrawingToolbarState extends State<ChartDrawingToolbar> {
                                   decoration: BoxDecoration(
                                     color:
                                         widget.builderController.activeTool ==
-                                                fav
-                                            ? widget.activeColor
-                                                .withValues(alpha: 0.2)
-                                            : widget.backgroundColor,
+                                            fav
+                                        ? widget.activeColor.withValues(
+                                            alpha: 0.2,
+                                          )
+                                        : widget.backgroundColor,
                                     borderRadius: BorderRadius.circular(4),
                                     border: Border.all(
                                       color:
                                           widget.builderController.activeTool ==
-                                                  fav
-                                              ? widget.activeColor
-                                              : widget.borderColor,
+                                              fav
+                                          ? widget.activeColor
+                                          : widget.borderColor,
                                     ),
                                   ),
                                   child: Text(
@@ -426,9 +434,9 @@ class _ChartDrawingToolbarState extends State<ChartDrawingToolbar> {
                                     style: TextStyle(
                                       color:
                                           widget.builderController.activeTool ==
-                                                  fav
-                                              ? widget.activeColor
-                                              : widget.foregroundColor,
+                                              fav
+                                          ? widget.activeColor
+                                          : widget.foregroundColor,
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -550,14 +558,22 @@ class _ChartDrawingShortcutsState extends State<ChartDrawingShortcuts> {
             SelectDrawingToolIntent(DrawingType.fibonacciRetracement),
         SingleActivator(LogicalKeyboardKey.keyR, alt: true, shift: true):
             SelectDrawingToolIntent(DrawingType.rectangle),
-        SingleActivator(LogicalKeyboardKey.arrowLeft):
-            ChartNavigateIntent(dxBars: -3.0, dyFraction: 0.0),
-        SingleActivator(LogicalKeyboardKey.arrowRight):
-            ChartNavigateIntent(dxBars: 3.0, dyFraction: 0.0),
-        SingleActivator(LogicalKeyboardKey.arrowUp):
-            ChartNavigateIntent(dxBars: 0.0, dyFraction: 0.01),
-        SingleActivator(LogicalKeyboardKey.arrowDown):
-            ChartNavigateIntent(dxBars: 0.0, dyFraction: -0.01),
+        SingleActivator(LogicalKeyboardKey.arrowLeft): ChartNavigateIntent(
+          dxBars: -3.0,
+          dyFraction: 0.0,
+        ),
+        SingleActivator(LogicalKeyboardKey.arrowRight): ChartNavigateIntent(
+          dxBars: 3.0,
+          dyFraction: 0.0,
+        ),
+        SingleActivator(LogicalKeyboardKey.arrowUp): ChartNavigateIntent(
+          dxBars: 0.0,
+          dyFraction: 0.01,
+        ),
+        SingleActivator(LogicalKeyboardKey.arrowDown): ChartNavigateIntent(
+          dxBars: 0.0,
+          dyFraction: -0.01,
+        ),
         SingleActivator(LogicalKeyboardKey.arrowLeft, control: true):
             ChartNavigateIntent(dxBars: -12.0, dyFraction: 0.0),
         SingleActivator(LogicalKeyboardKey.arrowRight, control: true):
@@ -568,8 +584,7 @@ class _ChartDrawingShortcutsState extends State<ChartDrawingShortcuts> {
             ChartNavigateIntent(dxBars: 0.0, dyFraction: 0.0, zoomFactor: 0.83),
         SingleActivator(LogicalKeyboardKey.keyR, alt: true):
             ChartNavigateIntent(dxBars: 0.0, dyFraction: 0.0, resetView: true),
-        SingleActivator(LogicalKeyboardKey.slash):
-            ChartNavigateIntent(
+        SingleActivator(LogicalKeyboardKey.slash): ChartNavigateIntent(
           dxBars: 0.0,
           dyFraction: 0.0,
           openIndicators: true,
@@ -581,17 +596,18 @@ class _ChartDrawingShortcutsState extends State<ChartDrawingShortcuts> {
             builderController: widget.builderController,
             drawController: widget.drawController,
           ),
-          DeleteSelectedDrawingIntent: _ChartShortcutAction<DeleteSelectedDrawingIntent>(
-            isEnabledCheck: () => !_isEditingTextFocused,
-            onInvoke: (_) {
-              final selected = widget.drawController.selectedDrawing;
-              if (selected != null &&
-                  !selected.locked &&
-                  !widget.drawController.lockAll) {
-                widget.drawController.removeDrawing(selected.id);
-              }
-            },
-          ),
+          DeleteSelectedDrawingIntent:
+              _ChartShortcutAction<DeleteSelectedDrawingIntent>(
+                isEnabledCheck: () => !_isEditingTextFocused,
+                onInvoke: (_) {
+                  final selected = widget.drawController.selectedDrawing;
+                  if (selected != null &&
+                      !selected.locked &&
+                      !widget.drawController.lockAll) {
+                    widget.drawController.removeDrawing(selected.id);
+                  }
+                },
+              ),
           UndoDrawingIntent: _ChartShortcutAction<UndoDrawingIntent>(
             isEnabledCheck: () => !_isEditingTextFocused,
             onInvoke: (_) {
@@ -632,35 +648,35 @@ class _ChartDrawingShortcutsState extends State<ChartDrawingShortcuts> {
           ),
           SelectDrawingToolIntent:
               _ChartShortcutAction<SelectDrawingToolIntent>(
-            isEnabledCheck: () => !_isEditingTextFocused,
-            onInvoke: (SelectDrawingToolIntent intent) {
-              // Alt+H drops a horizontal line immediately at the active crosshair
-              // price (quick-alert behavior) when crosshair + geometry are present.
-              if (intent.tool == DrawingType.horizontalLine &&
-                  widget.crossHairController != null &&
-                  widget.crossHairController!.isActive &&
-                  widget.chartController != null) {
-                final st = widget.crossHairController!.state;
-                widget.drawController.addDrawing(
-                  ChartDrawingData(
-                    id: widget.drawController.generateId(
-                      DrawingType.horizontalLine,
-                    ),
-                    type: DrawingType.horizontalLine,
-                    anchors: <DrawingAnchorPoint>[
-                      DrawingAnchorPoint(
-                        timestampMs: st.snappedTimeMs,
-                        price: st.snappedPrice,
+                isEnabledCheck: () => !_isEditingTextFocused,
+                onInvoke: (SelectDrawingToolIntent intent) {
+                  // Alt+H drops a horizontal line immediately at the active crosshair
+                  // price (quick-alert behavior) when crosshair + geometry are present.
+                  if (intent.tool == DrawingType.horizontalLine &&
+                      widget.crossHairController != null &&
+                      widget.crossHairController!.isActive &&
+                      widget.chartController != null) {
+                    final st = widget.crossHairController!.state;
+                    widget.drawController.addDrawing(
+                      ChartDrawingData(
+                        id: widget.drawController.generateId(
+                          DrawingType.horizontalLine,
+                        ),
+                        type: DrawingType.horizontalLine,
+                        anchors: <DrawingAnchorPoint>[
+                          DrawingAnchorPoint(
+                            timestampMs: st.snappedTimeMs,
+                            price: st.snappedPrice,
+                          ),
+                        ],
+                        style: widget.builderController.defaultStyle,
                       ),
-                    ],
-                    style: widget.builderController.defaultStyle,
-                  ),
-                );
-                return;
-              }
-              widget.builderController.selectTool(intent.tool);
-            },
-          ),
+                    );
+                    return;
+                  }
+                  widget.builderController.selectTool(intent.tool);
+                },
+              ),
           ChartNavigateIntent: _ChartShortcutAction<ChartNavigateIntent>(
             isEnabledCheck: () => !_isEditingTextFocused,
             onInvoke: (ChartNavigateIntent intent) {
@@ -675,7 +691,7 @@ class _ChartDrawingShortcutsState extends State<ChartDrawingShortcuts> {
               }
               final plotRect =
                   widget.detailsProvider?.call()?.plotRect ??
-                      const Rect.fromLTWH(0, 0, 800, 400);
+                  const Rect.fromLTWH(0, 0, 800, 400);
               if (intent.zoomFactor != null && chart != null) {
                 chart.zoomX(intent.zoomFactor!, plotRect: plotRect);
                 return;
@@ -736,10 +752,7 @@ class _ChartDrawingShortcutsState extends State<ChartDrawingShortcuts> {
 }
 
 class _ChartShortcutAction<T extends Intent> extends Action<T> {
-  _ChartShortcutAction({
-    required this.isEnabledCheck,
-    required this.onInvoke,
-  });
+  _ChartShortcutAction({required this.isEnabledCheck, required this.onInvoke});
 
   final bool Function() isEnabledCheck;
   final void Function(T intent) onInvoke;
@@ -811,7 +824,8 @@ class ChartDrawingStepBanner extends StatelessWidget {
           return const SizedBox.shrink();
         }
         final strategy = builderController.activeStrategy;
-        final canFinish = strategy != null &&
+        final canFinish =
+            strategy != null &&
             strategy.requiredPointCount == null &&
             !strategy.isFreehandStroke &&
             builderController.draftAnchors.length >= 2;
@@ -1029,8 +1043,9 @@ class _ToolGroupFlyoutButtonState extends State<_ToolGroupFlyoutButton> {
                               child: Text(
                                 widget.group.label.toUpperCase(),
                                 style: TextStyle(
-                                  color: widget.foregroundColor
-                                      .withValues(alpha: 0.5),
+                                  color: widget.foregroundColor.withValues(
+                                    alpha: 0.5,
+                                  ),
                                   fontSize: 9.5,
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: 0.6,
@@ -1063,9 +1078,11 @@ class _ToolGroupFlyoutButtonState extends State<_ToolGroupFlyoutButton> {
                                                 child: Text(
                                                   _toolShortIcon(t),
                                                   style: TextStyle(
-                                                    color: t == widget.activeTool
+                                                    color:
+                                                        t == widget.activeTool
                                                         ? widget.activeColor
-                                                        : widget.foregroundColor,
+                                                        : widget
+                                                              .foregroundColor,
                                                     fontSize: 11.5,
                                                   ),
                                                 ),
@@ -1076,14 +1093,16 @@ class _ToolGroupFlyoutButtonState extends State<_ToolGroupFlyoutButton> {
                                                   overflow:
                                                       TextOverflow.ellipsis,
                                                   style: TextStyle(
-                                                    color: t == widget.activeTool
+                                                    color:
+                                                        t == widget.activeTool
                                                         ? widget.activeColor
-                                                        : widget.foregroundColor,
+                                                        : widget
+                                                              .foregroundColor,
                                                     fontSize: 11.5,
                                                     fontWeight:
                                                         t == widget.activeTool
-                                                            ? FontWeight.w600
-                                                            : FontWeight.w400,
+                                                        ? FontWeight.w600
+                                                        : FontWeight.w400,
                                                   ),
                                                 ),
                                               ),
@@ -1091,16 +1110,16 @@ class _ToolGroupFlyoutButtonState extends State<_ToolGroupFlyoutButton> {
                                                 Padding(
                                                   padding:
                                                       const EdgeInsets.only(
-                                                    left: 4,
-                                                  ),
+                                                        left: 4,
+                                                      ),
                                                   child: Text(
                                                     _toolShortcutBadge(t)!,
                                                     style: TextStyle(
                                                       color: widget
                                                           .foregroundColor
                                                           .withValues(
-                                                        alpha: 0.45,
-                                                      ),
+                                                            alpha: 0.45,
+                                                          ),
                                                       fontSize: 9.5,
                                                     ),
                                                   ),
@@ -1126,7 +1145,7 @@ class _ToolGroupFlyoutButtonState extends State<_ToolGroupFlyoutButton> {
                                             color: widget.favorites.contains(t)
                                                 ? const Color(0xFFF59E0B)
                                                 : widget.foregroundColor
-                                                    .withValues(alpha: 0.4),
+                                                      .withValues(alpha: 0.4),
                                             fontSize: 11.5,
                                           ),
                                         ),
@@ -1392,10 +1411,11 @@ class _TrashFlyoutButtonState extends State<_TrashFlyoutButton> {
     final tradeCount = tradeCtrl == null
         ? 0
         : (tradeCtrl.orders.length +
-            tradeCtrl.alerts.length +
-            tradeCtrl.positions.length);
+              tradeCtrl.alerts.length +
+              tradeCtrl.positions.length);
     final selected = drawCtrl.selectedDrawing;
-    final hasAnyTarget = drawingCount > 0 || indicatorCount > 0 || tradeCount > 0;
+    final hasAnyTarget =
+        drawingCount > 0 || indicatorCount > 0 || tradeCount > 0;
 
     final button = _ToolbarGlyphButton(
       key: const ValueKey<String>('toolbar_clear'),
@@ -1468,8 +1488,9 @@ class _TrashFlyoutButtonState extends State<_TrashFlyoutButton> {
                             child: Text(
                               'REMOVE FROM CHART',
                               style: TextStyle(
-                                color: widget.foregroundColor
-                                    .withValues(alpha: 0.5),
+                                color: widget.foregroundColor.withValues(
+                                  alpha: 0.5,
+                                ),
                                 fontSize: 9.5,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 0.6,
@@ -1522,7 +1543,8 @@ class _TrashFlyoutButtonState extends State<_TrashFlyoutButton> {
                                 drawCtrl.clearDrawings(includeLocked: true);
                               },
                             ),
-                          if (indCtrl != null || widget.onClearIndicators != null)
+                          if (indCtrl != null ||
+                              widget.onClearIndicators != null)
                             _TrashMenuItem(
                               key: const ValueKey<String>(
                                 'trash_remove_indicators',
@@ -1621,8 +1643,9 @@ class _TrashMenuItemState extends State<_TrashMenuItem> {
         : widget.foregroundColor.withValues(alpha: 0.35);
 
     return MouseRegion(
-      cursor:
-          widget.enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+      cursor: widget.enabled
+          ? SystemMouseCursors.click
+          : SystemMouseCursors.basic,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
@@ -1765,13 +1788,25 @@ class _GlyphPainter extends CustomPainter {
           ..close();
         canvas.drawPath(path, p);
       case _ToolbarGlyph.trendline:
-        canvas.drawLine(Offset(w * 0.15, h * 0.8), Offset(w * 0.85, h * 0.2), p);
+        canvas.drawLine(
+          Offset(w * 0.15, h * 0.8),
+          Offset(w * 0.85, h * 0.2),
+          p,
+        );
         canvas.drawCircle(Offset(w * 0.15, h * 0.8), 2, p);
         canvas.drawCircle(Offset(w * 0.85, h * 0.2), 2, p);
       case _ToolbarGlyph.fib:
-        canvas.drawLine(Offset(w * 0.1, h * 0.22), Offset(w * 0.9, h * 0.22), p);
+        canvas.drawLine(
+          Offset(w * 0.1, h * 0.22),
+          Offset(w * 0.9, h * 0.22),
+          p,
+        );
         canvas.drawLine(Offset(w * 0.1, h * 0.5), Offset(w * 0.9, h * 0.5), p);
-        canvas.drawLine(Offset(w * 0.1, h * 0.78), Offset(w * 0.9, h * 0.78), p);
+        canvas.drawLine(
+          Offset(w * 0.1, h * 0.78),
+          Offset(w * 0.9, h * 0.78),
+          p,
+        );
       case _ToolbarGlyph.elliot:
         final path = Path()
           ..moveTo(w * 0.1, h * 0.75)
@@ -1780,14 +1815,37 @@ class _GlyphPainter extends CustomPainter {
           ..lineTo(w * 0.9, h * 0.2);
         canvas.drawPath(path, p);
       case _ToolbarGlyph.shape:
-        canvas.drawRect(Rect.fromLTWH(w * 0.18, h * 0.22, w * 0.64, h * 0.56), p);
+        canvas.drawRect(
+          Rect.fromLTWH(w * 0.18, h * 0.22, w * 0.64, h * 0.56),
+          p,
+        );
       case _ToolbarGlyph.text:
-        canvas.drawLine(Offset(w * 0.2, h * 0.22), Offset(w * 0.8, h * 0.22), p);
-        canvas.drawLine(Offset(w * 0.5, h * 0.22), Offset(w * 0.5, h * 0.82), p);
+        canvas.drawLine(
+          Offset(w * 0.2, h * 0.22),
+          Offset(w * 0.8, h * 0.22),
+          p,
+        );
+        canvas.drawLine(
+          Offset(w * 0.5, h * 0.22),
+          Offset(w * 0.5, h * 0.82),
+          p,
+        );
       case _ToolbarGlyph.measure:
-        canvas.drawLine(Offset(w * 0.15, h * 0.5), Offset(w * 0.85, h * 0.5), p);
-        canvas.drawLine(Offset(w * 0.15, h * 0.3), Offset(w * 0.15, h * 0.7), p);
-        canvas.drawLine(Offset(w * 0.85, h * 0.3), Offset(w * 0.85, h * 0.7), p);
+        canvas.drawLine(
+          Offset(w * 0.15, h * 0.5),
+          Offset(w * 0.85, h * 0.5),
+          p,
+        );
+        canvas.drawLine(
+          Offset(w * 0.15, h * 0.3),
+          Offset(w * 0.15, h * 0.7),
+          p,
+        );
+        canvas.drawLine(
+          Offset(w * 0.85, h * 0.3),
+          Offset(w * 0.85, h * 0.7),
+          p,
+        );
       case _ToolbarGlyph.magnet:
         final path = Path()
           ..moveTo(w * 0.25, h * 0.25)
@@ -1800,7 +1858,10 @@ class _GlyphPainter extends CustomPainter {
           ..lineTo(w * 0.75, h * 0.25);
         canvas.drawPath(path, p);
       case _ToolbarGlyph.lock:
-        canvas.drawRect(Rect.fromLTWH(w * 0.22, h * 0.45, w * 0.56, h * 0.4), p);
+        canvas.drawRect(
+          Rect.fromLTWH(w * 0.22, h * 0.45, w * 0.56, h * 0.4),
+          p,
+        );
         canvas.drawArc(
           Rect.fromLTWH(w * 0.3, h * 0.15, w * 0.4, h * 0.45),
           3.14159,
@@ -1830,8 +1891,16 @@ class _GlyphPainter extends CustomPainter {
           )
           ..lineTo(w * 0.4, h * 0.78);
         canvas.drawPath(path, p);
-        canvas.drawLine(Offset(w * 0.25, h * 0.4), Offset(w * 0.4, h * 0.25), p);
-        canvas.drawLine(Offset(w * 0.25, h * 0.4), Offset(w * 0.4, h * 0.55), p);
+        canvas.drawLine(
+          Offset(w * 0.25, h * 0.4),
+          Offset(w * 0.4, h * 0.25),
+          p,
+        );
+        canvas.drawLine(
+          Offset(w * 0.25, h * 0.4),
+          Offset(w * 0.4, h * 0.55),
+          p,
+        );
       case _ToolbarGlyph.redo:
         final path = Path()
           ..moveTo(w * 0.75, h * 0.4)
@@ -1843,14 +1912,41 @@ class _GlyphPainter extends CustomPainter {
           )
           ..lineTo(w * 0.6, h * 0.78);
         canvas.drawPath(path, p);
-        canvas.drawLine(Offset(w * 0.75, h * 0.4), Offset(w * 0.6, h * 0.25), p);
-        canvas.drawLine(Offset(w * 0.75, h * 0.4), Offset(w * 0.6, h * 0.55), p);
+        canvas.drawLine(
+          Offset(w * 0.75, h * 0.4),
+          Offset(w * 0.6, h * 0.25),
+          p,
+        );
+        canvas.drawLine(
+          Offset(w * 0.75, h * 0.4),
+          Offset(w * 0.6, h * 0.55),
+          p,
+        );
       case _ToolbarGlyph.trash:
-        canvas.drawLine(Offset(w * 0.38, h * 0.2), Offset(w * 0.62, h * 0.2), p);
-        canvas.drawLine(Offset(w * 0.18, h * 0.3), Offset(w * 0.82, h * 0.3), p);
-        canvas.drawRect(Rect.fromLTWH(w * 0.27, h * 0.3, w * 0.46, h * 0.54), p);
-        canvas.drawLine(Offset(w * 0.42, h * 0.44), Offset(w * 0.42, h * 0.72), p);
-        canvas.drawLine(Offset(w * 0.58, h * 0.44), Offset(w * 0.58, h * 0.72), p);
+        canvas.drawLine(
+          Offset(w * 0.38, h * 0.2),
+          Offset(w * 0.62, h * 0.2),
+          p,
+        );
+        canvas.drawLine(
+          Offset(w * 0.18, h * 0.3),
+          Offset(w * 0.82, h * 0.3),
+          p,
+        );
+        canvas.drawRect(
+          Rect.fromLTWH(w * 0.27, h * 0.3, w * 0.46, h * 0.54),
+          p,
+        );
+        canvas.drawLine(
+          Offset(w * 0.42, h * 0.44),
+          Offset(w * 0.42, h * 0.72),
+          p,
+        );
+        canvas.drawLine(
+          Offset(w * 0.58, h * 0.44),
+          Offset(w * 0.58, h * 0.72),
+          p,
+        );
       case _ToolbarGlyph.star:
         final star = Path()
           ..moveTo(w * 0.5, h * 0.14)

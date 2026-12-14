@@ -75,19 +75,21 @@ class _IndicatorSelectorPanelState extends State<IndicatorSelectorPanel> {
   }
 
   List<IndicatorType> get _filteredTypes {
-    return IndicatorType.values.where((t) {
-      if (_category == IndicatorSelectorCategory.overlay &&
-          t.defaultPlacement != IndicatorPlacement.overlay) {
-        return false;
-      }
-      if (_category == IndicatorSelectorCategory.oscillator &&
-          t.defaultPlacement != IndicatorPlacement.subchart) {
-        return false;
-      }
-      if (_query.isEmpty) return true;
-      return t.shortName.toLowerCase().contains(_query) ||
-          t.displayName.toLowerCase().contains(_query);
-    }).toList(growable: false);
+    return IndicatorType.values
+        .where((t) {
+          if (_category == IndicatorSelectorCategory.overlay &&
+              t.defaultPlacement != IndicatorPlacement.overlay) {
+            return false;
+          }
+          if (_category == IndicatorSelectorCategory.oscillator &&
+              t.defaultPlacement != IndicatorPlacement.subchart) {
+            return false;
+          }
+          if (_query.isEmpty) return true;
+          return t.shortName.toLowerCase().contains(_query) ||
+              t.displayName.toLowerCase().contains(_query);
+        })
+        .toList(growable: false);
   }
 
   @override
@@ -126,10 +128,7 @@ class _IndicatorSelectorPanelState extends State<IndicatorSelectorPanel> {
                 EditableText(
                   controller: _searchController,
                   focusNode: _searchFocus,
-                  style: TextStyle(
-                    color: widget.foregroundColor,
-                    fontSize: 12,
-                  ),
+                  style: TextStyle(color: widget.foregroundColor, fontSize: 12),
                   cursorColor: widget.accentColor,
                   backgroundCursorColor: widget.borderColor,
                 ),
@@ -210,7 +209,9 @@ class _IndicatorSelectorPanelState extends State<IndicatorSelectorPanel> {
                               ? 'Overlay'
                               : 'Pane',
                           style: TextStyle(
-                            color: widget.foregroundColor.withValues(alpha: 0.5),
+                            color: widget.foregroundColor.withValues(
+                              alpha: 0.5,
+                            ),
                             fontSize: 10,
                           ),
                         ),

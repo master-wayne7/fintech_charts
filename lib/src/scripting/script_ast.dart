@@ -272,7 +272,8 @@ abstract final class ScriptLexer {
 
         final buf = StringBuffer();
         var hasDot = false;
-        while (!getAtEnd() && (_isDigit(peek()) || (!hasDot && peek() == '.'))) {
+        while (!getAtEnd() &&
+            (_isDigit(peek()) || (!hasDot && peek() == '.'))) {
           if (peek() == '.') hasDot = true;
           buf.write(advance());
         }
@@ -533,11 +534,7 @@ class ScriptLiteralExpr extends ScriptExpr {
 
 /// Identifier or dotted namespace variable reference (e.g. `close`, `color.red`).
 class ScriptVarExpr extends ScriptExpr {
-  const ScriptVarExpr(
-    this.name, {
-    required super.line,
-    required super.column,
-  });
+  const ScriptVarExpr(this.name, {required super.line, required super.column});
 
   final String name;
 }
@@ -600,10 +597,7 @@ class ScriptIndexExpr extends ScriptExpr {
 
 /// Positional or keyword function call argument.
 class ScriptCallArgument {
-  const ScriptCallArgument({
-    this.name,
-    required this.value,
-  });
+  const ScriptCallArgument({this.name, required this.value});
 
   final String? name;
   final ScriptExpr value;
@@ -869,8 +863,7 @@ class ScriptParser {
         _peek().type == ScriptTokenType.kwNot) {
       final op = _advance();
       final operand = _parseUnary();
-      final normalized =
-          op.type == ScriptTokenType.kwNot ? '!' : op.lexeme;
+      final normalized = op.type == ScriptTokenType.kwNot ? '!' : op.lexeme;
       return ScriptUnaryExpr(
         normalized,
         operand,

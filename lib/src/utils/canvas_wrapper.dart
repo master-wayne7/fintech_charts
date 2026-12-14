@@ -3,7 +3,7 @@ import 'dart:ui';
 
 /// Viewport-aware dashed segment and canvas helper utilities.
 ///
-/// Clips line segments to the active [viewport] via Liang-Barsky before
+/// Clips line segments to the active `viewport` via Liang-Barsky before
 /// stepping dashes so zoomed-in trendlines or horizontal rays spanning
 /// thousands of off-screen logical pixels never waste CPU tessellating dashes
 /// outside the visible canvas.
@@ -55,10 +55,7 @@ extension ViewportDashedCanvas on Canvas {
     if (offset < dashLength) {
       final firstDashEnd = math.min(totalLength, dashLength - offset);
       path.moveTo(start.dx, start.dy);
-      path.lineTo(
-        start.dx + ux * firstDashEnd,
-        start.dy + uy * firstDashEnd,
-      );
+      path.lineTo(start.dx + ux * firstDashEnd, start.dy + uy * firstDashEnd);
       walked = (dashLength - offset) + gapLength;
     } else {
       walked = cycle - offset;

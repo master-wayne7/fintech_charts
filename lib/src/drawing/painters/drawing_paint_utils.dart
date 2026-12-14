@@ -53,10 +53,38 @@ abstract final class DrawingPaintUtils {
     Paint paint,
     ChartDrawLineStyle style,
   ) {
-    drawStyledSegment(canvas, rect.topLeft, rect.topRight, viewport, paint, style);
-    drawStyledSegment(canvas, rect.topRight, rect.bottomRight, viewport, paint, style);
-    drawStyledSegment(canvas, rect.bottomRight, rect.bottomLeft, viewport, paint, style);
-    drawStyledSegment(canvas, rect.bottomLeft, rect.topLeft, viewport, paint, style);
+    drawStyledSegment(
+      canvas,
+      rect.topLeft,
+      rect.topRight,
+      viewport,
+      paint,
+      style,
+    );
+    drawStyledSegment(
+      canvas,
+      rect.topRight,
+      rect.bottomRight,
+      viewport,
+      paint,
+      style,
+    );
+    drawStyledSegment(
+      canvas,
+      rect.bottomRight,
+      rect.bottomLeft,
+      viewport,
+      paint,
+      style,
+    );
+    drawStyledSegment(
+      canvas,
+      rect.bottomLeft,
+      rect.topLeft,
+      viewport,
+      paint,
+      style,
+    );
   }
 
   /// Draws an arrowhead at [tip] oriented along `(start -> tip)`.
@@ -91,7 +119,7 @@ abstract final class DrawingPaintUtils {
   }
 
   /// Draws a compact rounded pill badge containing [text] centered around
-  /// [anchor] (clamped inside [bounds] when [clampInsideBounds] is true).
+  /// [anchor] (clamped inside [clampInsideBounds] when provided).
   static void drawLabelBadge({
     required Canvas canvas,
     required ChartTextPainterCache textCache,
@@ -115,13 +143,19 @@ abstract final class DrawingPaintUtils {
       left = left
           .clamp(
             clampInsideBounds.left + 2.0,
-            math.max(clampInsideBounds.left + 2.0, clampInsideBounds.right - w - 2.0),
+            math.max(
+              clampInsideBounds.left + 2.0,
+              clampInsideBounds.right - w - 2.0,
+            ),
           )
           .toDouble();
       top = top
           .clamp(
             clampInsideBounds.top + 2.0,
-            math.max(clampInsideBounds.top + 2.0, clampInsideBounds.bottom - h - 2.0),
+            math.max(
+              clampInsideBounds.top + 2.0,
+              clampInsideBounds.bottom - h - 2.0,
+            ),
           )
           .toDouble();
     }

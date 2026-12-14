@@ -6,7 +6,7 @@ import '../core/candle_pixel_grid.dart';
 import '../core/chart_coordinates.dart';
 import '../models/chart_theme.dart';
 
-/// Snapshot of geometry and coordinate state produced by [RenderCandleChart]
+/// Snapshot of geometry and coordinate state produced by `RenderCandleChart`
 /// during each paint pass for downstream overlays (crosshair, drawings, trade
 /// markers).
 class CandleChartRenderDetails {

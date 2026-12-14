@@ -129,8 +129,9 @@ class _ChartInlineOhlcState extends State<ChartInlineOhlc> {
       return const SizedBox.shrink();
     }
 
-    final valueColor =
-        active.isBullish ? widget.theme.bullishColor : widget.theme.bearishColor;
+    final valueColor = active.isBullish
+        ? widget.theme.bullishColor
+        : widget.theme.bearishColor;
     final labelStyle = widget.theme.axisTextStyle;
     final valueStyle = labelStyle.copyWith(color: valueColor);
 

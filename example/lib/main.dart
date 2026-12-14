@@ -322,7 +322,9 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
   String _symbolQuery = '';
   bool _tapAndTradeEnabled = false;
 
-  final ValueNotifier<double> _niftySpotNotifier = ValueNotifier<double>(25921.80);
+  final ValueNotifier<double> _niftySpotNotifier = ValueNotifier<double>(
+    25921.80,
+  );
   double get _niftySpot => _niftySpotNotifier.value;
   set _niftySpot(double value) => _niftySpotNotifier.value = value;
   final double _niftyPrevClose = 25719.45;
@@ -330,8 +332,9 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
   int get _totalTicksIngested => _tickCountNotifier.value;
   set _totalTicksIngested(int value) => _tickCountNotifier.value = value;
   double _streamRegime = 1.0;
-  final ValueNotifier<String?> _statusToastNotifier =
-      ValueNotifier<String?>(null);
+  final ValueNotifier<String?> _statusToastNotifier = ValueNotifier<String?>(
+    null,
+  );
   set _statusToast(String? value) => _statusToastNotifier.value = value;
   Uint8List? _snapshotBytes;
   final Set<String> _bookmarkedContracts = <String>{};
@@ -580,7 +583,13 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
     const marketHours = MarketHours();
     // Anchor at 15:15 IST (09:45 UTC) on a trading Friday and step backward
     // through real exchange sessions so bars and future whitespace align cleanly.
-    final endAnchorMs = DateTime.utc(2025, 12, 12, 9, 45).millisecondsSinceEpoch;
+    final endAnchorMs = DateTime.utc(
+      2025,
+      12,
+      12,
+      9,
+      45,
+    ).millisecondsSinceEpoch;
     final firstMs = marketHours.timestampAfterTradingBars(
       anchorTimestampMs: endAnchorMs,
       barDelta: -(count - 1).toDouble(),
@@ -592,8 +601,8 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
 
     final List<Candle> baseRef =
         (underlyingCorrelation != 0.0 && _primaryCtrl.displayCandles.isNotEmpty)
-            ? _primaryCtrl.displayCandles
-            : const <Candle>[];
+        ? _primaryCtrl.displayCandles
+        : const <Candle>[];
 
     for (var i = 0; i < count; i++) {
       if (i > 0) {
@@ -606,14 +615,19 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
       final regime = 0.35 + 1.45 * math.pow(math.sin(i * 0.09).abs(), 2);
       final localVol = volatility * regime;
       var move =
-          math.sin(i * 0.11) * localVol * 0.72 + (_rng.nextDouble() - 0.48) * localVol;
+          math.sin(i * 0.11) * localVol * 0.72 +
+          (_rng.nextDouble() - 0.48) * localVol;
 
       if (baseRef.isNotEmpty && i > 0) {
-        final refIdx =
-            (baseRef.length - count + i).clamp(1, baseRef.length - 1);
-        final baseRet = (baseRef[refIdx].close - baseRef[refIdx - 1].close) /
+        final refIdx = (baseRef.length - count + i).clamp(
+          1,
+          baseRef.length - 1,
+        );
+        final baseRet =
+            (baseRef[refIdx].close - baseRef[refIdx - 1].close) /
             math.max(1.0, baseRef[refIdx - 1].close);
-        move = baseRet * targetEndPrice * 16.0 * underlyingCorrelation +
+        move =
+            baseRet * targetEndPrice * 16.0 * underlyingCorrelation +
             move * 0.35;
       }
 
@@ -628,12 +642,16 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
       price = close;
       // Correlate volume directly with price body/range and occasional bursts
       // so quiet doji clusters render small bars and breakouts produce spikes.
-      final rangeRatio = ((high - low) + (close - open).abs()) /
-          math.max(0.01, volatility);
-      final burst = _rng.nextDouble() < 0.08 ? (1.8 + _rng.nextDouble() * 1.6) : 1.0;
+      final rangeRatio =
+          ((high - low) + (close - open).abs()) / math.max(0.01, volatility);
+      final burst = _rng.nextDouble() < 0.08
+          ? (1.8 + _rng.nextDouble() * 1.6)
+          : 1.0;
       final skewedBase = 120.0 + math.pow(_rng.nextDouble(), 2.2) * 1600.0;
-      final barVolume = (skewedBase * (0.35 + rangeRatio * 1.45) * burst)
-          .clamp(120.0, 22000.0);
+      final barVolume = (skewedBase * (0.35 + rangeRatio * 1.45) * burst).clamp(
+        120.0,
+        22000.0,
+      );
       raw.add(
         Candle(
           timestampMs: ts,
@@ -762,7 +780,10 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
     final pct = anchorPrice > 1e-6 ? (diff / anchorPrice) * 100.0 : 0.0;
     final spanBars = (candles.length - startIdx).toDouble();
     final targetBars = switch (range) {
-      '1D' => math.max(25.0, math.min(spanBars, math.max(75.0, barsPerSession.toDouble()))),
+      '1D' => math.max(
+        25.0,
+        math.min(spanBars, math.max(75.0, barsPerSession.toDouble())),
+      ),
       _ => math.max(25.0, spanBars),
     };
     return (diff: diff, pct: pct, targetBars: targetBars);
@@ -780,62 +801,64 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
 
     // Emit in 20ms (~50fps) timer frames, batching ticks for 100/500 Hz tests.
     const intervalMs = 20;
-    final ticksPerInterval = math.max(1, (rate.ticksPerSec * intervalMs) ~/ 1000);
-    _streamTimer = Timer.periodic(
-      const Duration(milliseconds: intervalMs),
-      (_) {
-        if (!mounted) return;
-        var tickCount = _totalTicksIngested;
-        double? lastNiftyClose;
-        for (var i = 0; i < ticksPerInterval; i++) {
-          final latest = _primaryCtrl.latestCandle;
-          if (latest == null) break;
-          final rollNewBar = (tickCount % 30) == 29;
-          if (rollNewBar) {
-            // Shift activity regime per bar so quiet vs active bars vary 6x-10x.
-            _streamRegime = 0.22 + math.pow(_rng.nextDouble(), 2.4) * 3.1;
-          }
-          final ts = rollNewBar
-              ? const MarketHours().timestampAfterTradingBars(
-                  anchorTimestampMs: latest.timestampMs,
-                  barDelta: 1.0,
-                  timeframe: _primaryCtrl.timeframe,
-                )
-              : latest.timestampMs;
-          final stepScale = math.max(0.5, latest.close * 0.00018) * _streamRegime;
-          final delta = (_rng.nextDouble() - 0.49) * 2.4 * stepScale;
-          final nextClose = math.max(10.0, latest.close + delta);
-          final tickEffort = (delta.abs() / math.max(0.1, latest.close * 0.0001));
-          final volIncrement =
-              (15.0 + tickEffort * 140.0 + _rng.nextDouble() * 95.0) *
-                  _streamRegime;
-          final tick = Candle(
-            timestampMs: ts,
-            open: rollNewBar ? latest.close : latest.open,
-            high: rollNewBar
-                ? math.max(latest.close, nextClose)
-                : math.max(latest.high, nextClose),
-            low: rollNewBar
-                ? math.min(latest.close, nextClose)
-                : math.min(latest.low, nextClose),
-            close: nextClose,
-            volume: rollNewBar
-                ? (120.0 + _rng.nextDouble() * 600.0) * _streamRegime
-                : latest.volume + volIncrement,
-          );
-          _primaryCtrl.enqueueLiveCandle(tick);
-          _recordLiveCandleToSource(tick);
-          if (_activeSymbol == 'NIFTY50 INDEX') {
-            lastNiftyClose = nextClose;
-          }
-          tickCount++;
-        }
-        if (lastNiftyClose != null) {
-          _niftySpot = lastNiftyClose;
-        }
-        _totalTicksIngested = tickCount;
-      },
+    final ticksPerInterval = math.max(
+      1,
+      (rate.ticksPerSec * intervalMs) ~/ 1000,
     );
+    _streamTimer = Timer.periodic(const Duration(milliseconds: intervalMs), (
+      _,
+    ) {
+      if (!mounted) return;
+      var tickCount = _totalTicksIngested;
+      double? lastNiftyClose;
+      for (var i = 0; i < ticksPerInterval; i++) {
+        final latest = _primaryCtrl.latestCandle;
+        if (latest == null) break;
+        final rollNewBar = (tickCount % 30) == 29;
+        if (rollNewBar) {
+          // Shift activity regime per bar so quiet vs active bars vary 6x-10x.
+          _streamRegime = 0.22 + math.pow(_rng.nextDouble(), 2.4) * 3.1;
+        }
+        final ts = rollNewBar
+            ? const MarketHours().timestampAfterTradingBars(
+                anchorTimestampMs: latest.timestampMs,
+                barDelta: 1.0,
+                timeframe: _primaryCtrl.timeframe,
+              )
+            : latest.timestampMs;
+        final stepScale = math.max(0.5, latest.close * 0.00018) * _streamRegime;
+        final delta = (_rng.nextDouble() - 0.49) * 2.4 * stepScale;
+        final nextClose = math.max(10.0, latest.close + delta);
+        final tickEffort = (delta.abs() / math.max(0.1, latest.close * 0.0001));
+        final volIncrement =
+            (15.0 + tickEffort * 140.0 + _rng.nextDouble() * 95.0) *
+            _streamRegime;
+        final tick = Candle(
+          timestampMs: ts,
+          open: rollNewBar ? latest.close : latest.open,
+          high: rollNewBar
+              ? math.max(latest.close, nextClose)
+              : math.max(latest.high, nextClose),
+          low: rollNewBar
+              ? math.min(latest.close, nextClose)
+              : math.min(latest.low, nextClose),
+          close: nextClose,
+          volume: rollNewBar
+              ? (120.0 + _rng.nextDouble() * 600.0) * _streamRegime
+              : latest.volume + volIncrement,
+        );
+        _primaryCtrl.enqueueLiveCandle(tick);
+        _recordLiveCandleToSource(tick);
+        if (_activeSymbol == 'NIFTY50 INDEX') {
+          lastNiftyClose = nextClose;
+        }
+        tickCount++;
+      }
+      if (lastNiftyClose != null) {
+        _niftySpot = lastNiftyClose;
+      }
+      _totalTicksIngested = tickCount;
+    });
   }
 
   void _injectFaultyData() {
@@ -933,7 +956,8 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
       setState(() {
         _activeSymbol = symbol;
         _mobileTab = _MobileTab.chart;
-        _statusToast = 'Loaded $symbol @ ${series.last.close.toStringAsFixed(2)}';
+        _statusToast =
+            'Loaded $symbol @ ${series.last.close.toStringAsFixed(2)}';
       });
     }
   }
@@ -968,7 +992,9 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
       candles: _primaryCtrl.displayCandles,
       timeframe: _primaryCtrl.timeframe,
       chartType: _primaryCtrl.chartType,
-      theme: _isDark ? FintechChartTheme.charcoalDark() : FintechChartTheme.light(),
+      theme: _isDark
+          ? FintechChartTheme.charcoalDark()
+          : FintechChartTheme.light(),
       config: _primaryCtrl.config,
       drawings: _drawCtrl.drawings,
       indicatorController: _primaryInd,
@@ -978,7 +1004,8 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
     if (!mounted) return;
     setState(() {
       _snapshotBytes = bytes;
-      _statusToast = 'Exported PNG snapshot (${(bytes.length / 1024).toStringAsFixed(1)} KB)';
+      _statusToast =
+          'Exported PNG snapshot (${(bytes.length / 1024).toStringAsFixed(1)} KB)';
     });
   }
 
@@ -988,7 +1015,10 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
     final total = candles.length;
     if (total == 0) return;
     final stats = _computeRangeStats(candles, _primaryCtrl.timeframe, range);
-    final clamped = math.min(stats.targetBars, math.max(25.0, total.toDouble()));
+    final clamped = math.min(
+      stats.targetBars,
+      math.max(25.0, total.toDouble()),
+    );
     final estPlotW = MediaQuery.sizeOf(context).width < 760
         ? math.max(220.0, MediaQuery.sizeOf(context).width - 80.0)
         : 900.0;
@@ -997,13 +1027,15 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
       22.0,
     );
     _primaryCtrl.setViewportPosition(
-      rightBarIndex: (total - 1) + _primaryCtrl.config.defaultRightWhitespaceBars,
+      rightBarIndex:
+          (total - 1) + _primaryCtrl.config.defaultRightWhitespaceBars,
       barSpacing: spacing,
     );
   }
 
   void _onResampleTimeframe(Timeframe tf) {
-    final source = _sourceCandlesBySymbol[_activeSymbol] ?? _primaryCtrl.candles;
+    final source =
+        _sourceCandlesBySymbol[_activeSymbol] ?? _primaryCtrl.candles;
     final resampled = CandleResampler.resample(
       source,
       tf,
@@ -1020,11 +1052,14 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
 
   @override
   Widget build(BuildContext context) {
-    final theme =
-        _isDark ? FintechChartTheme.charcoalDark() : FintechChartTheme.light();
+    final theme = _isDark
+        ? FintechChartTheme.charcoalDark()
+        : FintechChartTheme.light();
     final bg = _isDark ? const Color(0xFF000000) : const Color(0xFFF1F5F9);
     final cardBg = _isDark ? const Color(0xFF141414) : const Color(0xFFFFFFFF);
-    final surfaceBg = _isDark ? const Color(0xFF222222) : const Color(0xFFF1F5F9);
+    final surfaceBg = _isDark
+        ? const Color(0xFF222222)
+        : const Color(0xFFF1F5F9);
     final border = _isDark ? const Color(0xFF282828) : const Color(0xFFD5DCE6);
     final fg = _isDark ? const Color(0xFFEEEEEE) : const Color(0xFF0F172A);
     final muted = _isDark ? const Color(0xFF9CA3AF) : const Color(0xFF64748B);
@@ -1035,7 +1070,8 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
     final isCompact = viewportSize.width < 760;
     final maxModalW = math.max(260.0, viewportSize.width - 24.0);
     final maxModalH = math.max(260.0, viewportSize.height - 96.0);
-    final anyModalOpen = _showIndicatorsPanel ||
+    final anyModalOpen =
+        _showIndicatorsPanel ||
         _showCanvasSettings ||
         _showScriptEditor ||
         _showSymbolSearch ||
@@ -1139,575 +1175,646 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                   closeAllModals: closeAllModals,
                 )
               : Column(
-            children: <Widget>[
-              // Sleek Global Header Bar (#000000 pro-terminal dark)
-              Container(
-                height: 44,
-                color: bg,
-                padding: EdgeInsets.symmetric(horizontal: isCompact ? 6 : 10),
-                child: Row(
                   children: <Widget>[
-                    // Brand Logo Mark
+                    // Sleek Global Header Bar (#000000 pro-terminal dark)
                     Container(
-                      width: 26,
-                      height: 26,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: surfaceBg,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: border),
+                      height: 44,
+                      color: bg,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: isCompact ? 6 : 10,
                       ),
-                      child: const Text(
-                        '▮▮',
-                        style: TextStyle(
-                          color: bull,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    SizedBox(width: isCompact ? 6 : 8),
-                    // Layout Popover Trigger
-                    GestureDetector(
-                      key: const ValueKey<String>('layout_menu_btn'),
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => setState(() {
-                        _showLabMenu = false;
-                        _showLayoutMenu = !_showLayoutMenu;
-                      }),
-                      child: Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: isCompact ? 6 : 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: cardBg,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(
-                            color: _showLayoutMenu ? accent : border,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            Text(
-                              _layout == _WorkspaceLayout.single
-                                  ? '□'
-                                  : (_layout == _WorkspaceLayout.dual ? '◫' : '⊞'),
-                              style: TextStyle(color: fg, fontSize: 12),
-                            ),
-                            const SizedBox(width: 4),
-                            Text('▾', style: TextStyle(color: muted, fontSize: 10)),
-                          ],
-                        ),
-                      ),
-                    ),
-                    SizedBox(width: isCompact ? 6 : 10),
-                    // Active Index Ticker Pill
-                    Flexible(
-                      child: GestureDetector(
-                        onTap: () => setState(() {
-                          _symbolQuery = '';
-                          _showSymbolSearch = true;
-                        }),
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: <Widget>[
-                              Text(
-                                'NIFTY50',
-                                style: TextStyle(
-                                  color: fg,
-                                  fontSize: isCompact ? 11.5 : 12,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(width: 5),
-                              ValueListenableBuilder<double>(
-                                valueListenable: _niftySpotNotifier,
-                                builder: (BuildContext context, double spot, _) {
-                                  final diff = spot - _niftyPrevClose;
-                                  final pct = (diff / _niftyPrevClose) * 100.0;
-                                  return Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: <Widget>[
-                                      Text(
-                                        spot.toStringAsFixed(2),
-                                        style: TextStyle(
-                                          color: fg,
-                                          fontSize: isCompact ? 11.5 : 12,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                      if (!isCompact) ...<Widget>[
-                                        const SizedBox(width: 5),
-                                        Text(
-                                          '${diff >= 0 ? '+' : ''}${diff.toStringAsFixed(2)} (${pct.toStringAsFixed(2)}%) ▾',
-                                          style: TextStyle(
-                                            color: diff >= 0 ? bull : bear,
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ],
-                                    ],
-                                  );
-                                },
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (!isCompact) const Spacer() else const SizedBox(width: 6),
-                    // Center Capsule Pill: Live Tick Stream & QA Simulator Lab
-                    GestureDetector(
-                      key: const ValueKey<String>('lab_menu_btn'),
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => setState(() {
-                        _showLayoutMenu = false;
-                        _showLabMenu = !_showLabMenu;
-                      }),
-                      child: Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: isCompact ? 8 : 14,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: cardBg,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                            color: _streamRate != _StreamRate.paused
-                                ? bull
-                                : (_showLabMenu ? accent : border),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            ValueListenableBuilder<int>(
-                              valueListenable: _tickCountNotifier,
-                              builder: (BuildContext context, int ticks, _) {
-                                return Text(
-                                  isCompact
-                                      ? (_streamRate == _StreamRate.paused
-                                          ? 'Lab • $ticks'
-                                          : '⚡ ${_streamRate.label} • $ticks')
-                                      : (_streamRate == _StreamRate.paused
-                                          ? 'fintech_charts Studio • Ticks: $ticks'
-                                          : '⚡ Streaming ${_streamRate.label} • Ticks: $ticks'),
-                                  style: TextStyle(
-                                    color: _streamRate == _StreamRate.paused
-                                        ? fg
-                                        : bull,
-                                    fontSize: isCompact ? 10.5 : 11.5,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                );
-                              },
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              '›',
-                              style: TextStyle(color: muted, fontSize: 12),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    if (!isCompact) ...<Widget>[
-                      const Spacer(),
-                      // Live IST Clock Pill
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: cardBg,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: border),
-                        ),
-                        child: Text(
-                          '🕒 $clockText',
-                          style: TextStyle(
-                            color: muted,
-                            fontSize: 11,
-                            fontFeatures: const <FontFeature>[
-                              FontFeature.tabularFigures(),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(width: 8),
-                    // Theme Quick Toggle Avatar Pill
-                    GestureDetector(
-                      key: const ValueKey<String>('btn_theme'),
-                      onTap: () => setState(() => _isDark = !_isDark),
-                      child: Container(
-                        width: 28,
-                        height: 28,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: surfaceBg,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: border),
-                        ),
-                        child: Text(
-                          _isDark ? '☾' : '☀',
-                          style: TextStyle(color: fg, fontSize: 12),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-            // Main Workspace Cards Floating in #000000 Frame
-            Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: <Widget>[
-                  ChartDrawingShortcuts(
-                    drawController: _drawCtrl,
-                    builderController: _builderCtrl,
-                    chartController: _primaryCtrl,
-                    crossHairController: _crossCtrl,
-                    onOpenIndicators: () => setState(
-                      () => _showIndicatorsPanel = true,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(6, 0, 2, 6),
                       child: Row(
                         children: <Widget>[
-                          // Card 1: Full-Height Rounded Left Drawing Rail
-                          ChartDrawingToolbar(
-                            expand: true,
-                            borderRadius: 10.0,
-                            drawController: _drawCtrl,
-                            builderController: _builderCtrl,
-                            indicatorController: _primaryInd,
-                            tradeOverlayController: _tradeCtrl,
-                            backgroundColor: cardBg,
-                            flyoutColor: surfaceBg,
-                            borderColor: border,
-                            foregroundColor: fg,
-                            activeColor: accent,
+                          // Brand Logo Mark
+                          Container(
+                            width: 26,
+                            height: 26,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: surfaceBg,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: border),
+                            ),
+                            child: const Text(
+                              '▮▮',
+                              style: TextStyle(
+                                color: bull,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
                           ),
-                          const SizedBox(width: 6),
-                          // Card 2: Center Chart Card (2-row header + full-bleed plot)
-                          Expanded(
+                          SizedBox(width: isCompact ? 6 : 8),
+                          // Layout Popover Trigger
+                          GestureDetector(
+                            key: const ValueKey<String>('layout_menu_btn'),
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => setState(() {
+                              _showLabMenu = false;
+                              _showLayoutMenu = !_showLayoutMenu;
+                            }),
                             child: Container(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: isCompact ? 6 : 8,
+                                vertical: 4,
+                              ),
                               decoration: BoxDecoration(
                                 color: cardBg,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: border),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: _showLayoutMenu ? accent : border,
+                                ),
                               ),
-                              clipBehavior: Clip.antiAlias,
-                              child: Column(
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
                                 children: <Widget>[
-                                  // Chart Header Row 1: Search Symbol + LTP | Buy / Sell / Snapshot / Alert / Script
-                                  _buildChartCardRow1(
-                                    cardBg: cardBg,
-                                    surfaceBg: surfaceBg,
-                                    border: border,
-                                    fg: fg,
-                                    muted: muted,
-                                    bull: bull,
-                                    bear: bear,
+                                  Text(
+                                    _layout == _WorkspaceLayout.single
+                                        ? '□'
+                                        : (_layout == _WorkspaceLayout.dual
+                                              ? '◫'
+                                              : '⊞'),
+                                    style: TextStyle(color: fg, fontSize: 12),
                                   ),
-                                  // Chart Header Row 2: Range Presets + Timeframes | Icon Strip (+, fx, Grid, Draw, Style, Settings, Maximize)
-                                  _buildChartCardRow2(
-                                    cardBg: cardBg,
-                                    surfaceBg: surfaceBg,
-                                    border: border,
-                                    fg: fg,
-                                    muted: muted,
-                                    accent: accent,
-                                  ),
-                                  if (_showCustomTfBar)
-                                    _buildCustomTimeframeStrip(
-                                      cardBg: cardBg,
-                                      surfaceBg: surfaceBg,
-                                      border: border,
-                                      fg: fg,
-                                      muted: muted,
-                                      accent: accent,
-                                    ),
-                                  // Full-Height Chart Plot + Resizable Sub-Panes + Bar Replay Bar
-                                  Expanded(
-                                    child: Stack(
-                                      fit: StackFit.expand,
-                                      children: <Widget>[
-                                        _buildChartViewport(theme),
-                                        ListenableBuilder(
-                                          listenable: _replayCtrl,
-                                          builder: (BuildContext context, _) {
-                                            if (!_replayCtrl.isActive) {
-                                              return const SizedBox.shrink();
-                                            }
-                                            return Positioned(
-                                              top: 8,
-                                              left: 12,
-                                              right: _primaryCtrl.config.yAxisWidth + 12,
-                                              child: Align(
-                                                alignment: Alignment.topCenter,
-                                                child: BarReplayControls(
-                                                  replayController: _replayCtrl,
-                                                  backgroundColor: cardBg,
-                                                  surfaceColor: surfaceBg,
-                                                  borderColor: border,
-                                                  foregroundColor: fg,
-                                                  mutedColor: muted,
-                                                  accentColor: accent,
-                                                ),
-                                              ),
-                                            );
-                                          },
-                                        ),
-                                      ],
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    '▾',
+                                    style: TextStyle(
+                                      color: muted,
+                                      fontSize: 10,
                                     ),
                                   ),
                                 ],
                               ),
                             ),
                           ),
-                        // Card 3: Right Option Chain / Watchlist / Scanners Rounded Card (inline on desktop/tablet)
-                        if (_showOptionChain && !isCompact) ...<Widget>[
-                          const SizedBox(width: 6),
-                          Container(
-                            width: 332,
-                            decoration: BoxDecoration(
-                              color: cardBg,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: border),
+                          SizedBox(width: isCompact ? 6 : 10),
+                          // Active Index Ticker Pill
+                          Flexible(
+                            child: GestureDetector(
+                              onTap: () => setState(() {
+                                _symbolQuery = '';
+                                _showSymbolSearch = true;
+                              }),
+                              child: SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: <Widget>[
+                                    Text(
+                                      'NIFTY50',
+                                      style: TextStyle(
+                                        color: fg,
+                                        fontSize: isCompact ? 11.5 : 12,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 5),
+                                    ValueListenableBuilder<double>(
+                                      valueListenable: _niftySpotNotifier,
+                                      builder:
+                                          (
+                                            BuildContext context,
+                                            double spot,
+                                            _,
+                                          ) {
+                                            final diff = spot - _niftyPrevClose;
+                                            final pct =
+                                                (diff / _niftyPrevClose) *
+                                                100.0;
+                                            return Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: <Widget>[
+                                                Text(
+                                                  spot.toStringAsFixed(2),
+                                                  style: TextStyle(
+                                                    color: fg,
+                                                    fontSize: isCompact
+                                                        ? 11.5
+                                                        : 12,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                                if (!isCompact) ...<Widget>[
+                                                  const SizedBox(width: 5),
+                                                  Text(
+                                                    '${diff >= 0 ? '+' : ''}${diff.toStringAsFixed(2)} (${pct.toStringAsFixed(2)}%) ▾',
+                                                    style: TextStyle(
+                                                      color: diff >= 0
+                                                          ? bull
+                                                          : bear,
+                                                      fontSize: 11.5,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ],
+                                            );
+                                          },
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
-                            clipBehavior: Clip.antiAlias,
-                            child: _buildRightSidebarPanel(
-                              panelBg: cardBg,
-                              surfaceBg: surfaceBg,
-                              border: border,
-                              fg: fg,
-                              muted: muted,
-                              accent: accent,
+                          ),
+                          if (!isCompact)
+                            const Spacer()
+                          else
+                            const SizedBox(width: 6),
+                          // Center Capsule Pill: Live Tick Stream & QA Simulator Lab
+                          GestureDetector(
+                            key: const ValueKey<String>('lab_menu_btn'),
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => setState(() {
+                              _showLayoutMenu = false;
+                              _showLabMenu = !_showLabMenu;
+                            }),
+                            child: Container(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: isCompact ? 8 : 14,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: cardBg,
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(
+                                  color: _streamRate != _StreamRate.paused
+                                      ? bull
+                                      : (_showLabMenu ? accent : border),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: <Widget>[
+                                  ValueListenableBuilder<int>(
+                                    valueListenable: _tickCountNotifier,
+                                    builder: (BuildContext context, int ticks, _) {
+                                      return Text(
+                                        isCompact
+                                            ? (_streamRate == _StreamRate.paused
+                                                  ? 'Lab • $ticks'
+                                                  : '⚡ ${_streamRate.label} • $ticks')
+                                            : (_streamRate == _StreamRate.paused
+                                                  ? 'fintech_charts Studio • Ticks: $ticks'
+                                                  : '⚡ Streaming ${_streamRate.label} • Ticks: $ticks'),
+                                        style: TextStyle(
+                                          color:
+                                              _streamRate == _StreamRate.paused
+                                              ? fg
+                                              : bull,
+                                          fontSize: isCompact ? 10.5 : 11.5,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    '›',
+                                    style: TextStyle(
+                                      color: muted,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          if (!isCompact) ...<Widget>[
+                            const Spacer(),
+                            // Live IST Clock Pill
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: cardBg,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: border),
+                              ),
+                              child: Text(
+                                '🕒 $clockText',
+                                style: TextStyle(
+                                  color: muted,
+                                  fontSize: 11,
+                                  fontFeatures: const <FontFeature>[
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                          const SizedBox(width: 8),
+                          // Theme Quick Toggle Avatar Pill
+                          GestureDetector(
+                            key: const ValueKey<String>('btn_theme'),
+                            onTap: () => setState(() => _isDark = !_isDark),
+                            child: Container(
+                              width: 28,
+                              height: 28,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: surfaceBg,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: border),
+                              ),
+                              child: Text(
+                                _isDark ? '☾' : '☀',
+                                style: TextStyle(color: fg, fontSize: 12),
+                              ),
                             ),
                           ),
                         ],
-                        // Far-Right Persistent Vertical Navigation Rail
-                        SizedBox(
-                          width: isCompact ? 46 : 52,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            child: Column(
-                              children: <Widget>[
-                                _RailTabBtn(
-                                  key: const ValueKey<String>('rail_watchlist'),
-                                  icon: '★',
-                                  label: 'Watchlist',
-                                  active: _showOptionChain &&
-                                      _sidebarTab == _SidebarTab.watchlist,
-                                  accent: accent,
-                                  fg: fg,
-                                  muted: muted,
-                                  onTap: () => setState(() {
-                                    if (_showOptionChain &&
-                                        _sidebarTab == _SidebarTab.watchlist) {
-                                      _showOptionChain = false;
-                                    } else {
-                                      _showOptionChain = true;
-                                      _sidebarTab = _SidebarTab.watchlist;
-                                    }
-                                  }),
-                                ),
-                                const SizedBox(height: 12),
-                                _RailTabBtn(
-                                  key: const ValueKey<String>('rail_scanners'),
-                                  icon: '⚡',
-                                  label: 'Scanners',
-                                  active: _showOptionChain &&
-                                      _sidebarTab == _SidebarTab.scanners,
-                                  accent: accent,
-                                  fg: fg,
-                                  muted: muted,
-                                  onTap: () => setState(() {
-                                    if (_showOptionChain &&
-                                        _sidebarTab == _SidebarTab.scanners) {
-                                      _showOptionChain = false;
-                                    } else {
-                                      _showOptionChain = true;
-                                      _sidebarTab = _SidebarTab.scanners;
-                                    }
-                                  }),
-                                ),
-                                const SizedBox(height: 12),
-                                _RailTabBtn(
-                                  key: const ValueKey<String>(
-                                    'rail_option_chain',
-                                  ),
-                                  icon: '⛓',
-                                  label: 'Option Chain',
-                                  active: _showOptionChain &&
-                                      _sidebarTab == _SidebarTab.optionChain,
-                                  accent: accent,
-                                  fg: fg,
-                                  muted: muted,
-                                  onTap: () => setState(() {
-                                    if (_showOptionChain &&
-                                        _sidebarTab ==
-                                            _SidebarTab.optionChain) {
-                                      _showOptionChain = false;
-                                    } else {
-                                      _showOptionChain = true;
-                                      _sidebarTab = _SidebarTab.optionChain;
-                                    }
-                                  }),
-                                ),
-                                const SizedBox(height: 12),
-                                _RailTabBtn(
-                                  key: const ValueKey<String>('rail_layers'),
-                                  icon: '▤',
-                                  label: 'Layers',
-                                  active: _showOptionChain &&
-                                      _sidebarTab == _SidebarTab.objectTree,
-                                  accent: accent,
-                                  fg: fg,
-                                  muted: muted,
-                                  onTap: () => setState(() {
-                                    if (_showOptionChain &&
-                                        _sidebarTab ==
-                                            _SidebarTab.objectTree) {
-                                      _showOptionChain = false;
-                                    } else {
-                                      _showOptionChain = true;
-                                      _sidebarTab = _SidebarTab.objectTree;
-                                    }
-                                  }),
-                                ),
-                                const SizedBox(height: 12),
-                                _RailTabBtn(
-                                  key: const ValueKey<String>(
-                                    'rail_data_window',
-                                  ),
-                                  icon: 'ℹ',
-                                  label: 'Data',
-                                  active: _showOptionChain &&
-                                      _sidebarTab == _SidebarTab.dataWindow,
-                                  accent: accent,
-                                  fg: fg,
-                                  muted: muted,
-                                  onTap: () => setState(() {
-                                    if (_showOptionChain &&
-                                        _sidebarTab ==
-                                            _SidebarTab.dataWindow) {
-                                      _showOptionChain = false;
-                                    } else {
-                                      _showOptionChain = true;
-                                      _sidebarTab = _SidebarTab.dataWindow;
-                                    }
-                                  }),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                  // Mobile/Compact Option Chain Drawer Overlay
-                  if (_showOptionChain && isCompact) ...<Widget>[
-                    Positioned(
-                      top: 0,
-                      bottom: 0,
-                      left: 0,
-                      right: 50,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => setState(() => _showOptionChain = false),
-                        child: const ColoredBox(color: Color(0x66000000)),
                       ),
                     ),
-                    Positioned(
-                      top: 0,
-                      bottom: 6,
-                      right: 52,
-                      width: math.min(332.0, viewportSize.width - 62.0),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: cardBg,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: border),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: _buildRightSidebarPanel(
-                          panelBg: cardBg,
-                          surfaceBg: surfaceBg,
-                          border: border,
-                          fg: fg,
-                          muted: muted,
-                          accent: accent,
-                        ),
+
+                    // Main Workspace Cards Floating in #000000 Frame
+                    Expanded(
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: <Widget>[
+                          ChartDrawingShortcuts(
+                            drawController: _drawCtrl,
+                            builderController: _builderCtrl,
+                            chartController: _primaryCtrl,
+                            crossHairController: _crossCtrl,
+                            onOpenIndicators: () =>
+                                setState(() => _showIndicatorsPanel = true),
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(6, 0, 2, 6),
+                              child: Row(
+                                children: <Widget>[
+                                  // Card 1: Full-Height Rounded Left Drawing Rail
+                                  ChartDrawingToolbar(
+                                    expand: true,
+                                    borderRadius: 10.0,
+                                    drawController: _drawCtrl,
+                                    builderController: _builderCtrl,
+                                    indicatorController: _primaryInd,
+                                    tradeOverlayController: _tradeCtrl,
+                                    backgroundColor: cardBg,
+                                    flyoutColor: surfaceBg,
+                                    borderColor: border,
+                                    foregroundColor: fg,
+                                    activeColor: accent,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  // Card 2: Center Chart Card (2-row header + full-bleed plot)
+                                  Expanded(
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        color: cardBg,
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(color: border),
+                                      ),
+                                      clipBehavior: Clip.antiAlias,
+                                      child: Column(
+                                        children: <Widget>[
+                                          // Chart Header Row 1: Search Symbol + LTP | Buy / Sell / Snapshot / Alert / Script
+                                          _buildChartCardRow1(
+                                            cardBg: cardBg,
+                                            surfaceBg: surfaceBg,
+                                            border: border,
+                                            fg: fg,
+                                            muted: muted,
+                                            bull: bull,
+                                            bear: bear,
+                                          ),
+                                          // Chart Header Row 2: Range Presets + Timeframes | Icon Strip (+, fx, Grid, Draw, Style, Settings, Maximize)
+                                          _buildChartCardRow2(
+                                            cardBg: cardBg,
+                                            surfaceBg: surfaceBg,
+                                            border: border,
+                                            fg: fg,
+                                            muted: muted,
+                                            accent: accent,
+                                          ),
+                                          if (_showCustomTfBar)
+                                            _buildCustomTimeframeStrip(
+                                              cardBg: cardBg,
+                                              surfaceBg: surfaceBg,
+                                              border: border,
+                                              fg: fg,
+                                              muted: muted,
+                                              accent: accent,
+                                            ),
+                                          // Full-Height Chart Plot + Resizable Sub-Panes + Bar Replay Bar
+                                          Expanded(
+                                            child: Stack(
+                                              fit: StackFit.expand,
+                                              children: <Widget>[
+                                                _buildChartViewport(theme),
+                                                ListenableBuilder(
+                                                  listenable: _replayCtrl,
+                                                  builder: (BuildContext context, _) {
+                                                    if (!_replayCtrl.isActive) {
+                                                      return const SizedBox.shrink();
+                                                    }
+                                                    return Positioned(
+                                                      top: 8,
+                                                      left: 12,
+                                                      right:
+                                                          _primaryCtrl
+                                                              .config
+                                                              .yAxisWidth +
+                                                          12,
+                                                      child: Align(
+                                                        alignment:
+                                                            Alignment.topCenter,
+                                                        child:
+                                                            BarReplayControls(
+                                                              replayController:
+                                                                  _replayCtrl,
+                                                              backgroundColor:
+                                                                  cardBg,
+                                                              surfaceColor:
+                                                                  surfaceBg,
+                                                              borderColor:
+                                                                  border,
+                                                              foregroundColor:
+                                                                  fg,
+                                                              mutedColor: muted,
+                                                              accentColor:
+                                                                  accent,
+                                                            ),
+                                                      ),
+                                                    );
+                                                  },
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  // Card 3: Right Option Chain / Watchlist / Scanners Rounded Card (inline on desktop/tablet)
+                                  if (_showOptionChain &&
+                                      !isCompact) ...<Widget>[
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      width: 332,
+                                      decoration: BoxDecoration(
+                                        color: cardBg,
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(color: border),
+                                      ),
+                                      clipBehavior: Clip.antiAlias,
+                                      child: _buildRightSidebarPanel(
+                                        panelBg: cardBg,
+                                        surfaceBg: surfaceBg,
+                                        border: border,
+                                        fg: fg,
+                                        muted: muted,
+                                        accent: accent,
+                                      ),
+                                    ),
+                                  ],
+                                  // Far-Right Persistent Vertical Navigation Rail
+                                  SizedBox(
+                                    width: isCompact ? 46 : 52,
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 8,
+                                      ),
+                                      child: Column(
+                                        children: <Widget>[
+                                          _RailTabBtn(
+                                            key: const ValueKey<String>(
+                                              'rail_watchlist',
+                                            ),
+                                            icon: '★',
+                                            label: 'Watchlist',
+                                            active:
+                                                _showOptionChain &&
+                                                _sidebarTab ==
+                                                    _SidebarTab.watchlist,
+                                            accent: accent,
+                                            fg: fg,
+                                            muted: muted,
+                                            onTap: () => setState(() {
+                                              if (_showOptionChain &&
+                                                  _sidebarTab ==
+                                                      _SidebarTab.watchlist) {
+                                                _showOptionChain = false;
+                                              } else {
+                                                _showOptionChain = true;
+                                                _sidebarTab =
+                                                    _SidebarTab.watchlist;
+                                              }
+                                            }),
+                                          ),
+                                          const SizedBox(height: 12),
+                                          _RailTabBtn(
+                                            key: const ValueKey<String>(
+                                              'rail_scanners',
+                                            ),
+                                            icon: '⚡',
+                                            label: 'Scanners',
+                                            active:
+                                                _showOptionChain &&
+                                                _sidebarTab ==
+                                                    _SidebarTab.scanners,
+                                            accent: accent,
+                                            fg: fg,
+                                            muted: muted,
+                                            onTap: () => setState(() {
+                                              if (_showOptionChain &&
+                                                  _sidebarTab ==
+                                                      _SidebarTab.scanners) {
+                                                _showOptionChain = false;
+                                              } else {
+                                                _showOptionChain = true;
+                                                _sidebarTab =
+                                                    _SidebarTab.scanners;
+                                              }
+                                            }),
+                                          ),
+                                          const SizedBox(height: 12),
+                                          _RailTabBtn(
+                                            key: const ValueKey<String>(
+                                              'rail_option_chain',
+                                            ),
+                                            icon: '⛓',
+                                            label: 'Option Chain',
+                                            active:
+                                                _showOptionChain &&
+                                                _sidebarTab ==
+                                                    _SidebarTab.optionChain,
+                                            accent: accent,
+                                            fg: fg,
+                                            muted: muted,
+                                            onTap: () => setState(() {
+                                              if (_showOptionChain &&
+                                                  _sidebarTab ==
+                                                      _SidebarTab.optionChain) {
+                                                _showOptionChain = false;
+                                              } else {
+                                                _showOptionChain = true;
+                                                _sidebarTab =
+                                                    _SidebarTab.optionChain;
+                                              }
+                                            }),
+                                          ),
+                                          const SizedBox(height: 12),
+                                          _RailTabBtn(
+                                            key: const ValueKey<String>(
+                                              'rail_layers',
+                                            ),
+                                            icon: '▤',
+                                            label: 'Layers',
+                                            active:
+                                                _showOptionChain &&
+                                                _sidebarTab ==
+                                                    _SidebarTab.objectTree,
+                                            accent: accent,
+                                            fg: fg,
+                                            muted: muted,
+                                            onTap: () => setState(() {
+                                              if (_showOptionChain &&
+                                                  _sidebarTab ==
+                                                      _SidebarTab.objectTree) {
+                                                _showOptionChain = false;
+                                              } else {
+                                                _showOptionChain = true;
+                                                _sidebarTab =
+                                                    _SidebarTab.objectTree;
+                                              }
+                                            }),
+                                          ),
+                                          const SizedBox(height: 12),
+                                          _RailTabBtn(
+                                            key: const ValueKey<String>(
+                                              'rail_data_window',
+                                            ),
+                                            icon: 'ℹ',
+                                            label: 'Data',
+                                            active:
+                                                _showOptionChain &&
+                                                _sidebarTab ==
+                                                    _SidebarTab.dataWindow,
+                                            accent: accent,
+                                            fg: fg,
+                                            muted: muted,
+                                            onTap: () => setState(() {
+                                              if (_showOptionChain &&
+                                                  _sidebarTab ==
+                                                      _SidebarTab.dataWindow) {
+                                                _showOptionChain = false;
+                                              } else {
+                                                _showOptionChain = true;
+                                                _sidebarTab =
+                                                    _SidebarTab.dataWindow;
+                                              }
+                                            }),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+
+                          // Mobile/Compact Option Chain Drawer Overlay
+                          if (_showOptionChain && isCompact) ...<Widget>[
+                            Positioned(
+                              top: 0,
+                              bottom: 0,
+                              left: 0,
+                              right: 50,
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () =>
+                                    setState(() => _showOptionChain = false),
+                                child: const ColoredBox(
+                                  color: Color(0x66000000),
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              top: 0,
+                              bottom: 6,
+                              right: 52,
+                              width: math.min(332.0, viewportSize.width - 62.0),
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: cardBg,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: border),
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: _buildRightSidebarPanel(
+                                  panelBg: cardBg,
+                                  surfaceBg: surfaceBg,
+                                  border: border,
+                                  fg: fg,
+                                  muted: muted,
+                                  accent: accent,
+                                ),
+                              ),
+                            ),
+                          ],
+
+                          // Selected Drawing Settings Floating Panel
+                          ListenableBuilder(
+                            listenable: _drawCtrl,
+                            builder: (BuildContext context, _) {
+                              if (_drawCtrl.selectedDrawing == null) {
+                                return const SizedBox.shrink();
+                              }
+                              return Positioned(
+                                bottom: 48,
+                                left: isCompact ? 50 : 60,
+                                right: (!isCompact && _showOptionChain)
+                                    ? 404
+                                    : 56,
+                                child: Align(
+                                  alignment: Alignment.bottomLeft,
+                                  child: DrawingSettingsPanel(
+                                    drawController: _drawCtrl,
+                                    backgroundColor: cardBg,
+                                    borderColor: border,
+                                    foregroundColor: fg,
+                                    activeColor: accent,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+
+                          // Optional Dismissible Event Toast
+                          _buildStatusToastOverlay(
+                            surfaceBg: surfaceBg,
+                            border: border,
+                            fg: fg,
+                            muted: muted,
+                            leftInset: 60,
+                            rightInset: _showOptionChain ? 404 : 60,
+                          ),
+
+                          ..._buildModalLayers(
+                            cardBg: cardBg,
+                            surfaceBg: surfaceBg,
+                            border: border,
+                            fg: fg,
+                            muted: muted,
+                            accent: accent,
+                            bull: bull,
+                            maxModalW: maxModalW,
+                            maxModalH: maxModalH,
+                            anyModalOpen: anyModalOpen,
+                            closeAllModals: closeAllModals,
+                            isCompact: false,
+                          ),
+                        ],
                       ),
                     ),
                   ],
-
-                  // Selected Drawing Settings Floating Panel
-                  ListenableBuilder(
-                    listenable: _drawCtrl,
-                    builder: (BuildContext context, _) {
-                      if (_drawCtrl.selectedDrawing == null) {
-                        return const SizedBox.shrink();
-                      }
-                      return Positioned(
-                        bottom: 48,
-                        left: isCompact ? 50 : 60,
-                        right: (!isCompact && _showOptionChain) ? 404 : 56,
-                        child: Align(
-                          alignment: Alignment.bottomLeft,
-                          child: DrawingSettingsPanel(
-                            drawController: _drawCtrl,
-                            backgroundColor: cardBg,
-                            borderColor: border,
-                            foregroundColor: fg,
-                            activeColor: accent,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-
-                  // Optional Dismissible Event Toast
-                  _buildStatusToastOverlay(
-                    surfaceBg: surfaceBg,
-                    border: border,
-                    fg: fg,
-                    muted: muted,
-                    leftInset: 60,
-                    rightInset: _showOptionChain ? 404 : 60,
-                  ),
-
-                  ..._buildModalLayers(
-                    cardBg: cardBg,
-                    surfaceBg: surfaceBg,
-                    border: border,
-                    fg: fg,
-                    muted: muted,
-                    accent: accent,
-                    bull: bull,
-                    maxModalW: maxModalW,
-                    maxModalH: maxModalH,
-                    anyModalOpen: anyModalOpen,
-                    closeAllModals: closeAllModals,
-                    isCompact: false,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+                ),
         ),
       ),
     );
@@ -2005,7 +2112,9 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                           GestureDetector(
                             onTap: _compareCtrl.clear,
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
                               child: Text(
                                 'Clear',
                                 style: TextStyle(
@@ -2032,8 +2141,9 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                         () {
                           final item = _symbolCatalog[i];
                           final id = 'cmp_${item.symbol}';
-                          final existing = _compareCtrl.series
-                              .any((CompareSymbolSeries s) => s.id == id);
+                          final existing = _compareCtrl.series.any(
+                            (CompareSymbolSeries s) => s.id == id,
+                          );
                           final color = compareColors[i % compareColors.length];
                           return GestureDetector(
                             key: ValueKey<String>('cmp_row_${item.symbol}'),
@@ -2050,7 +2160,9 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                                   targetEndPrice: item.ltp,
                                   volatility: math.max(0.8, item.ltp * 0.008),
                                   timeframe: _primaryCtrl.timeframe,
-                                  underlyingCorrelation: i.isEven ? 0.65 : -0.45,
+                                  underlyingCorrelation: i.isEven
+                                      ? 0.65
+                                      : -0.45,
                                 );
                                 _compareCtrl.addOrUpdateSeries(
                                   CompareSymbolSeries(
@@ -2507,7 +2619,10 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                   _showSymbolSearch = !_showSymbolSearch;
                 }),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
                   child: Text('🔍', style: TextStyle(color: fg, fontSize: 14)),
                 ),
               ),
@@ -2516,7 +2631,10 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                 behavior: HitTestBehavior.opaque,
                 onTap: () => setState(() => _showLabMenu = !_showLabMenu),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: cardBg,
                     borderRadius: BorderRadius.circular(12),
@@ -2574,7 +2692,10 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
               return Container(
                 key: const ValueKey<String>('mob_drawing_banner'),
                 margin: const EdgeInsets.fromLTRB(10, 2, 10, 4),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: cardBg,
                   borderRadius: BorderRadius.circular(18),
@@ -2630,13 +2751,17 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
             final snapped = _crossCtrl.state.snappedCandle;
             if (_crossCtrl.isActive && snapped != null) {
               final chg = snapped.close - snapped.open;
-              final pct =
-                  snapped.open > 1e-6 ? (chg / snapped.open) * 100.0 : 0.0;
+              final pct = snapped.open > 1e-6
+                  ? (chg / snapped.open) * 100.0
+                  : 0.0;
               final up = chg >= 0;
               return Container(
                 key: const ValueKey<String>('mob_crosshair_ohlc_pill'),
                 margin: const EdgeInsets.fromLTRB(10, 2, 10, 4),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: cardBg,
                   borderRadius: BorderRadius.circular(12),
@@ -2649,11 +2774,36 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                       scrollDirection: Axis.horizontal,
                       child: Row(
                         children: <Widget>[
-                          _OhlcSpan('O', snapped.open.toStringAsFixed(2), fg, muted),
-                          _OhlcSpan('H', snapped.high.toStringAsFixed(2), fg, muted),
-                          _OhlcSpan('L', snapped.low.toStringAsFixed(2), fg, muted),
-                          _OhlcSpan('C', snapped.close.toStringAsFixed(2), fg, muted),
-                          _OhlcSpan('V', _formatCompactVol(snapped.volume), fg, muted),
+                          _OhlcSpan(
+                            'O',
+                            snapped.open.toStringAsFixed(2),
+                            fg,
+                            muted,
+                          ),
+                          _OhlcSpan(
+                            'H',
+                            snapped.high.toStringAsFixed(2),
+                            fg,
+                            muted,
+                          ),
+                          _OhlcSpan(
+                            'L',
+                            snapped.low.toStringAsFixed(2),
+                            fg,
+                            muted,
+                          ),
+                          _OhlcSpan(
+                            'C',
+                            snapped.close.toStringAsFixed(2),
+                            fg,
+                            muted,
+                          ),
+                          _OhlcSpan(
+                            'V',
+                            _formatCompactVol(snapped.volume),
+                            fg,
+                            muted,
+                          ),
                         ],
                       ),
                     ),
@@ -2690,7 +2840,8 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                       active: _mobileTab == _MobileTab.chart,
                       fg: fg,
                       muted: muted,
-                      onTap: () => setState(() => _mobileTab = _MobileTab.chart),
+                      onTap: () =>
+                          setState(() => _mobileTab = _MobileTab.chart),
                     ),
                     _MobileSubTab(
                       key: const ValueKey<String>('mob_tab_option_chain'),
@@ -2818,9 +2969,15 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                           else
                             Expanded(
                               child: SingleChildScrollView(
-                                padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+                                padding: const EdgeInsets.fromLTRB(
+                                  10,
+                                  10,
+                                  10,
+                                  10,
+                                ),
                                 child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
                                   children: <Widget>[
                                     _buildMobileActionTilesStrip(
                                       cardBg: cardBg,
@@ -2918,7 +3075,10 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                                                   child: _MobileStatTile(
                                                     label: 'Open',
                                                     value: c != null
-                                                        ? c.open.toStringAsFixed(2)
+                                                        ? c.open
+                                                              .toStringAsFixed(
+                                                                2,
+                                                              )
                                                         : '—',
                                                     cardBg: cardBg,
                                                     border: border,
@@ -2931,7 +3091,10 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                                                   child: _MobileStatTile(
                                                     label: 'High',
                                                     value: c != null
-                                                        ? c.high.toStringAsFixed(2)
+                                                        ? c.high
+                                                              .toStringAsFixed(
+                                                                2,
+                                                              )
                                                         : '—',
                                                     cardBg: cardBg,
                                                     border: border,
@@ -2944,7 +3107,9 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                                                   child: _MobileStatTile(
                                                     label: 'Low',
                                                     value: c != null
-                                                        ? c.low.toStringAsFixed(2)
+                                                        ? c.low.toStringAsFixed(
+                                                            2,
+                                                          )
                                                         : '—',
                                                     cardBg: cardBg,
                                                     border: border,
@@ -2961,7 +3126,9 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                                                   child: _MobileStatTile(
                                                     label: 'Volume',
                                                     value: c != null
-                                                        ? _formatCompactVol(c.volume)
+                                                        ? _formatCompactVol(
+                                                            c.volume,
+                                                          )
                                                         : '—',
                                                     cardBg: cardBg,
                                                     border: border,
@@ -2975,20 +3142,26 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                                                     onTap: () {
                                                       const styles =
                                                           <CandleChartType>[
-                                                        CandleChartType.candle,
-                                                        CandleChartType
-                                                            .ohlcBars,
-                                                        CandleChartType
-                                                            .baseline,
-                                                        CandleChartType
-                                                            .heikinAshi,
-                                                        CandleChartType.area,
-                                                        CandleChartType.columns,
-                                                        CandleChartType.line,
-                                                      ];
-                                                      final idx = styles.indexOf(
-                                                        _primaryCtrl.chartType,
-                                                      );
+                                                            CandleChartType
+                                                                .candle,
+                                                            CandleChartType
+                                                                .ohlcBars,
+                                                            CandleChartType
+                                                                .baseline,
+                                                            CandleChartType
+                                                                .heikinAshi,
+                                                            CandleChartType
+                                                                .area,
+                                                            CandleChartType
+                                                                .columns,
+                                                            CandleChartType
+                                                                .line,
+                                                          ];
+                                                      final idx = styles
+                                                          .indexOf(
+                                                            _primaryCtrl
+                                                                .chartType,
+                                                          );
                                                       _primaryCtrl.setChartType(
                                                         styles[(idx + 1) %
                                                             styles.length],
@@ -2996,37 +3169,40 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                                                     },
                                                     child: _MobileStatTile(
                                                       label: 'Chart Style ▾',
-                                                      value: switch (
-                                                          _primaryCtrl
+                                                      value:
+                                                          switch (_primaryCtrl
                                                               .chartType) {
-                                                        CandleChartType
-                                                            .candle =>
-                                                          'Candles',
-                                                        CandleChartType
-                                                            .hollowCandle =>
-                                                          'Hollow',
-                                                        CandleChartType
-                                                            .ohlcBars =>
-                                                          'Bars',
-                                                        CandleChartType
-                                                            .heikinAshi =>
-                                                          'Heikin',
-                                                        CandleChartType.renko =>
-                                                          'Renko',
-                                                        CandleChartType.line =>
-                                                          'Line',
-                                                        CandleChartType
-                                                            .stepLine =>
-                                                          'Step',
-                                                        CandleChartType.area =>
-                                                          'Area',
-                                                        CandleChartType
-                                                            .baseline =>
-                                                          'Baseline',
-                                                        CandleChartType
-                                                            .columns =>
-                                                          'Columns',
-                                                      },
+                                                            CandleChartType
+                                                                .candle =>
+                                                              'Candles',
+                                                            CandleChartType
+                                                                .hollowCandle =>
+                                                              'Hollow',
+                                                            CandleChartType
+                                                                .ohlcBars =>
+                                                              'Bars',
+                                                            CandleChartType
+                                                                .heikinAshi =>
+                                                              'Heikin',
+                                                            CandleChartType
+                                                                .renko =>
+                                                              'Renko',
+                                                            CandleChartType
+                                                                .line =>
+                                                              'Line',
+                                                            CandleChartType
+                                                                .stepLine =>
+                                                              'Step',
+                                                            CandleChartType
+                                                                .area =>
+                                                              'Area',
+                                                            CandleChartType
+                                                                .baseline =>
+                                                              'Baseline',
+                                                            CandleChartType
+                                                                .columns =>
+                                                              'Columns',
+                                                          },
                                                       cardBg: cardBg,
                                                       border: border,
                                                       fg: accent,
@@ -3077,8 +3253,11 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                               children: <Widget>[
                                 Expanded(
                                   child: GestureDetector(
-                                    key: const ValueKey<String>('btn_quick_buy'),
-                                    onTap: () => _placeQuickOrder(TradeSide.buy),
+                                    key: const ValueKey<String>(
+                                      'btn_quick_buy',
+                                    ),
+                                    onTap: () =>
+                                        _placeQuickOrder(TradeSide.buy),
                                     child: Container(
                                       height: 36,
                                       alignment: Alignment.center,
@@ -3100,8 +3279,11 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: GestureDetector(
-                                    key: const ValueKey<String>('btn_quick_sell'),
-                                    onTap: () => _placeQuickOrder(TradeSide.sell),
+                                    key: const ValueKey<String>(
+                                      'btn_quick_sell',
+                                    ),
+                                    onTap: () =>
+                                        _placeQuickOrder(TradeSide.sell),
                                     child: Container(
                                       height: 36,
                                       alignment: Alignment.center,
@@ -3122,7 +3304,9 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                                 ),
                                 const SizedBox(width: 6),
                                 GestureDetector(
-                                  key: const ValueKey<String>('btn_quick_alert'),
+                                  key: const ValueKey<String>(
+                                    'btn_quick_alert',
+                                  ),
                                   onTap: _createQuickAlert,
                                   child: Container(
                                     width: 36,
@@ -3161,7 +3345,8 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                                 const SizedBox(width: 6),
                                 GestureDetector(
                                   onTap: () => setState(
-                                    () => _showScriptEditor = !_showScriptEditor,
+                                    () =>
+                                        _showScriptEditor = !_showScriptEditor,
                                   ),
                                   child: Container(
                                     width: 36,
@@ -3293,10 +3478,7 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                   borderRadius: BorderRadius.circular(6),
                   border: Border.all(color: border),
                 ),
-                child: Text(
-                  '⛶',
-                  style: TextStyle(color: fg, fontSize: 13),
-                ),
+                child: Text('⛶', style: TextStyle(color: fg, fontSize: 13)),
               ),
             ),
           ),
@@ -3387,10 +3569,9 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                 topText: '✎',
                 bottomText: 'Drawing',
                 cardBg: cardBg,
-                border:
-                    (_showMobileDrawingSheet || _showMobileDrawingToolbar)
-                        ? accent
-                        : border,
+                border: (_showMobileDrawingSheet || _showMobileDrawingToolbar)
+                    ? accent
+                    : border,
                 fg: fg,
                 muted: muted,
                 onTap: () => setState(() => _showMobileDrawingSheet = true),
@@ -3500,10 +3681,7 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
       Timeframe(10, TimeframeUnit.minute),
       Timeframe.m15,
     ];
-    const hourTfs = <Timeframe>[
-      Timeframe.h1,
-      Timeframe(4, TimeframeUnit.hour),
-    ];
+    const hourTfs = <Timeframe>[Timeframe.h1, Timeframe(4, TimeframeUnit.hour)];
 
     Widget buildTfRow(String heading, List<Timeframe> items) {
       return Column(
@@ -3602,7 +3780,9 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                   child: Text(
                     '↩',
                     style: TextStyle(
-                      color: _drawCtrl.canUndo ? fg : muted.withValues(alpha: 0.4),
+                      color: _drawCtrl.canUndo
+                          ? fg
+                          : muted.withValues(alpha: 0.4),
                       fontSize: 14,
                     ),
                   ),
@@ -3615,7 +3795,9 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                   child: Text(
                     '↪',
                     style: TextStyle(
-                      color: _drawCtrl.canRedo ? fg : muted.withValues(alpha: 0.4),
+                      color: _drawCtrl.canRedo
+                          ? fg
+                          : muted.withValues(alpha: 0.4),
                       fontSize: 14,
                     ),
                   ),
@@ -3664,8 +3846,8 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                   fg: fg,
                   accent: fg,
                   onTap: () => setState(
-                    () => _showMobileDrawingToolbar =
-                        !_showMobileDrawingToolbar,
+                    () =>
+                        _showMobileDrawingToolbar = !_showMobileDrawingToolbar,
                   ),
                 ),
                 _MobileSwitchRow(
@@ -3941,7 +4123,10 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                 onTap: _exportSnapshot,
                 child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: isCompact ? 4 : 6),
-                  child: Text('📷', style: TextStyle(color: muted, fontSize: 13)),
+                  child: Text(
+                    '📷',
+                    style: TextStyle(color: muted, fontSize: 13),
+                  ),
                 ),
               ),
               GestureDetector(
@@ -3949,7 +4134,10 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                 onTap: _createQuickAlert,
                 child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: isCompact ? 4 : 6),
-                  child: Text('⏰', style: TextStyle(color: muted, fontSize: 13)),
+                  child: Text(
+                    '⏰',
+                    style: TextStyle(color: muted, fontSize: 13),
+                  ),
                 ),
               ),
               GestureDetector(
@@ -3957,7 +4145,10 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                     setState(() => _showScriptEditor = !_showScriptEditor),
                 child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: isCompact ? 4 : 6),
-                  child: Text('💡', style: TextStyle(color: muted, fontSize: 13)),
+                  child: Text(
+                    '💡',
+                    style: TextStyle(color: muted, fontSize: 13),
+                  ),
                 ),
               ),
             ],
@@ -4045,7 +4236,9 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                             child: Text(
                               tf.label,
                               style: TextStyle(
-                                color: _primaryCtrl.timeframe == tf ? fg : muted,
+                                color: _primaryCtrl.timeframe == tf
+                                    ? fg
+                                    : muted,
                                 fontSize: 11.5,
                                 fontWeight: _primaryCtrl.timeframe == tf
                                     ? FontWeight.w700
@@ -4083,10 +4276,9 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                   child: Text(
                     '⊕',
                     style: TextStyle(
-                      color:
-                          _compareCtrl.series.isNotEmpty || _showCompareModal
-                              ? accent
-                              : fg,
+                      color: _compareCtrl.series.isNotEmpty || _showCompareModal
+                          ? accent
+                          : fg,
                       fontSize: 13,
                     ),
                   ),
@@ -4137,8 +4329,8 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
               GestureDetector(
                 key: const ValueKey<String>('tray_scale_pct'),
                 onTap: () {
-                  final next = _primaryCtrl.priceScaleMode ==
-                          PriceScaleMode.percentage
+                  final next =
+                      _primaryCtrl.priceScaleMode == PriceScaleMode.percentage
                       ? PriceScaleMode.linear
                       : PriceScaleMode.percentage;
                   _primaryCtrl.setPriceScaleMode(next);
@@ -4148,7 +4340,8 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                   child: Text(
                     '%',
                     style: TextStyle(
-                      color: _primaryCtrl.priceScaleMode ==
+                      color:
+                          _primaryCtrl.priceScaleMode ==
                               PriceScaleMode.percentage
                           ? accent
                           : muted,
@@ -4160,8 +4353,7 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
               ),
               GestureDetector(
                 key: const ValueKey<String>('tray_scale_log'),
-                onTap: () =>
-                    _primaryCtrl.setLogScale(!_primaryCtrl.isLogScale),
+                onTap: () => _primaryCtrl.setLogScale(!_primaryCtrl.isLogScale),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 5),
                   child: Text(
@@ -4213,8 +4405,8 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                   _layout = _layout == _WorkspaceLayout.single
                       ? _WorkspaceLayout.dual
                       : (_layout == _WorkspaceLayout.dual
-                          ? _WorkspaceLayout.grid4
-                          : _WorkspaceLayout.single);
+                            ? _WorkspaceLayout.grid4
+                            : _WorkspaceLayout.single);
                 }),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 7),
@@ -4233,9 +4425,8 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
               ),
               GestureDetector(
                 key: const ValueKey<String>('tray_canvas_settings'),
-                onTap: () => setState(
-                  () => _showCanvasSettings = !_showCanvasSettings,
-                ),
+                onTap: () =>
+                    setState(() => _showCanvasSettings = !_showCanvasSettings),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 7),
                   child: Text(
@@ -4248,10 +4439,14 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                 ),
               ),
               GestureDetector(
-                onTap: () => setState(() => _showOptionChain = !_showOptionChain),
+                onTap: () =>
+                    setState(() => _showOptionChain = !_showOptionChain),
                 child: Padding(
                   padding: const EdgeInsets.only(left: 7),
-                  child: Text('⛶', style: TextStyle(color: muted, fontSize: 13)),
+                  child: Text(
+                    '⛶',
+                    style: TextStyle(color: muted, fontSize: 13),
+                  ),
                 ),
               ),
             ],
@@ -4278,84 +4473,84 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
-        children: <Widget>[
-          Text(
-            'Custom interval:',
-            style: TextStyle(color: muted, fontSize: 11),
-          ),
-          const SizedBox(width: 8),
-          _TopBtn(
-            label: '−',
-            active: false,
-            surface: surfaceBg,
-            border: border,
-            accent: accent,
-            fg: fg,
-            onTap: () => setState(
-              () => _customTfVal = (_customTfVal - 1).clamp(1, 240),
+          children: <Widget>[
+            Text(
+              'Custom interval:',
+              style: TextStyle(color: muted, fontSize: 11),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Text(
-              '$_customTfVal',
-              style: TextStyle(
-                color: fg,
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          _TopBtn(
-            label: '+',
-            active: false,
-            surface: surfaceBg,
-            border: border,
-            accent: accent,
-            fg: fg,
-            onTap: () => setState(
-              () => _customTfVal = (_customTfVal + 1).clamp(1, 240),
-            ),
-          ),
-          const SizedBox(width: 8),
-          for (final u in const <TimeframeUnit>[
-            TimeframeUnit.second,
-            TimeframeUnit.minute,
-            TimeframeUnit.hour,
-          ]) ...<Widget>[
+            const SizedBox(width: 8),
             _TopBtn(
-              label: u == TimeframeUnit.second
-                  ? 's'
-                  : (u == TimeframeUnit.minute ? 'm' : 'h'),
-              active: _customTfUnit == u,
+              label: '−',
+              active: false,
               surface: surfaceBg,
               border: border,
               accent: accent,
               fg: fg,
-              onTap: () => setState(() => _customTfUnit = u),
+              onTap: () => setState(
+                () => _customTfVal = (_customTfVal - 1).clamp(1, 240),
+              ),
             ),
-            const SizedBox(width: 4),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text(
+                '$_customTfVal',
+                style: TextStyle(
+                  color: fg,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            _TopBtn(
+              label: '+',
+              active: false,
+              surface: surfaceBg,
+              border: border,
+              accent: accent,
+              fg: fg,
+              onTap: () => setState(
+                () => _customTfVal = (_customTfVal + 1).clamp(1, 240),
+              ),
+            ),
+            const SizedBox(width: 8),
+            for (final u in const <TimeframeUnit>[
+              TimeframeUnit.second,
+              TimeframeUnit.minute,
+              TimeframeUnit.hour,
+            ]) ...<Widget>[
+              _TopBtn(
+                label: u == TimeframeUnit.second
+                    ? 's'
+                    : (u == TimeframeUnit.minute ? 'm' : 'h'),
+                active: _customTfUnit == u,
+                surface: surfaceBg,
+                border: border,
+                accent: accent,
+                fg: fg,
+                onTap: () => setState(() => _customTfUnit = u),
+              ),
+              const SizedBox(width: 4),
+            ],
+            const SizedBox(width: 6),
+            _TopBtn(
+              label: 'Apply ${Timeframe(_customTfVal, _customTfUnit).label}',
+              active: true,
+              surface: surfaceBg,
+              border: border,
+              accent: accent,
+              fg: fg,
+              onTap: () {
+                final tf = Timeframe(_customTfVal, _customTfUnit);
+                _primaryCtrl.setTimeframe(tf);
+                _onResampleTimeframe(tf);
+                setState(() {
+                  _showCustomTfBar = false;
+                  _showMobileIntervalSheet = false;
+                });
+              },
+            ),
           ],
-          const SizedBox(width: 6),
-          _TopBtn(
-            label: 'Apply ${Timeframe(_customTfVal, _customTfUnit).label}',
-            active: true,
-            surface: surfaceBg,
-            border: border,
-            accent: accent,
-            fg: fg,
-            onTap: () {
-              final tf = Timeframe(_customTfVal, _customTfUnit);
-              _primaryCtrl.setTimeframe(tf);
-              _onResampleTimeframe(tf);
-              setState(() {
-                _showCustomTfBar = false;
-                _showMobileIntervalSheet = false;
-              });
-            },
-          ),
-        ],
-      ),
+        ),
       ),
     );
   }
@@ -4375,477 +4570,73 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
       color: panelBg,
       child: switch (_sidebarTab) {
         _SidebarTab.optionChain => () {
-            final rows = _computedOptionRows;
-            var spotInserted = false;
+          final rows = _computedOptionRows;
+          var spotInserted = false;
 
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                // Row 1: Interactive Search + Title + >> collapse
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  decoration: BoxDecoration(
-                    border: Border(bottom: BorderSide(color: border)),
-                  ),
-                  child: Row(
-                    children: <Widget>[
-                      GestureDetector(
-                        key: const ValueKey<String>('opt_search_toggle'),
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => setState(() {
-                          _showChainSearch = !_showChainSearch;
-                          if (!_showChainSearch) {
-                            _chainFilter = '';
-                            _chainFilterCtrl.clear();
-                          } else {
-                            WidgetsBinding.instance.addPostFrameCallback((_) {
-                              if (mounted) _chainFilterFocus.requestFocus();
-                            });
-                          }
-                        }),
-                        child: Text(
-                          '🔍 ',
-                          style: TextStyle(
-                            color: _showChainSearch ? accent : muted,
-                            fontSize: 11.5,
-                          ),
-                        ),
-                      ),
-                      if (_showChainSearch)
-                        Expanded(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: surfaceBg,
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: border),
-                            ),
-                            child: EditableText(
-                              key: const ValueKey<String>('opt_chain_search'),
-                              controller: _chainFilterCtrl,
-                              focusNode: _chainFilterFocus,
-                              style: TextStyle(color: fg, fontSize: 11),
-                              cursorColor: accent,
-                              backgroundCursorColor: surfaceBg,
-                              onChanged: (String v) =>
-                                  setState(() => _chainFilter = v),
-                            ),
-                          ),
-                        )
-                      else
-                        Expanded(
-                          child: Text(
-                            'NIFTY50 Option Chain',
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 1,
-                            style: TextStyle(
-                              color: fg,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      if (!hideCollapseButton) ...<Widget>[
-                        const SizedBox(width: 6),
-                        GestureDetector(
-                          onTap: () => setState(() => _showOptionChain = false),
-                          child: Text(
-                            '>>',
-                            style: TextStyle(
-                              color: muted,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              // Row 1: Interactive Search + Title + >> collapse
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
                 ),
-                // Row 2: < Call | Expiry ▾ + Settings ⚙ | Put >
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    border: Border(bottom: BorderSide(color: border)),
-                  ),
-                  child: Row(
-                    children: <Widget>[
-                      GestureDetector(
-                        key: const ValueKey<String>('opt_focus_call'),
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => setState(() {
-                          _chainFocusMode = _chainFocusMode == -1 ? 0 : -1;
-                        }),
-                        child: Text(
-                          '< Call',
-                          style: TextStyle(
-                            color: _chainFocusMode == -1
-                                ? const Color(0xFF0B9981)
-                                : muted,
-                            fontSize: 11,
-                            fontWeight: _chainFocusMode == -1
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                      const Spacer(),
-                      GestureDetector(
-                        key: const ValueKey<String>('opt_expiry_toggle'),
-                        onTap: () {
-                          setState(() {
-                            _selectedExpiry = _selectedExpiry == '15 Dec'
-                                ? '22 Dec'
-                                : '15 Dec';
+                decoration: BoxDecoration(
+                  border: Border(bottom: BorderSide(color: border)),
+                ),
+                child: Row(
+                  children: <Widget>[
+                    GestureDetector(
+                      key: const ValueKey<String>('opt_search_toggle'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => setState(() {
+                        _showChainSearch = !_showChainSearch;
+                        if (!_showChainSearch) {
+                          _chainFilter = '';
+                          _chainFilterCtrl.clear();
+                        } else {
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            if (mounted) _chainFilterFocus.requestFocus();
                           });
-                          // If user is currently viewing an option leg, refresh its series cleanly
-                          for (final r in _computedOptionRows) {
-                            if (_activeSymbol.contains('${r.strike} Call')) {
-                              _loadOptionContract(
-                                symbol: 'NIFTY $_selectedExpiry ${r.strike} Call',
-                                basePrice: r.callLtp,
-                              );
-                              break;
-                            } else if (_activeSymbol
-                                .contains('${r.strike} Put')) {
-                              _loadOptionContract(
-                                symbol: 'NIFTY $_selectedExpiry ${r.strike} Put',
-                                basePrice: r.putLtp,
-                              );
-                              break;
-                            }
-                          }
-                        },
-                        child: Text(
-                          '$_selectedExpiry ▾',
-                          style: TextStyle(
-                            color: fg,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                          ),
+                        }
+                      }),
+                      child: Text(
+                        '🔍 ',
+                        style: TextStyle(
+                          color: _showChainSearch ? accent : muted,
+                          fontSize: 11.5,
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      GestureDetector(
-                        key: const ValueKey<String>('opt_chain_settings'),
-                        onTap: () => setState(
-                          () => _showChainSettings = !_showChainSettings,
-                        ),
-                        child: Text(
-                          '⚙',
-                          style: TextStyle(
-                            color: _showChainSettings ? accent : muted,
-                            fontSize: 11.5,
-                          ),
-                        ),
-                      ),
-                      const Spacer(),
-                      GestureDetector(
-                        key: const ValueKey<String>('opt_focus_put'),
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => setState(() {
-                          _chainFocusMode = _chainFocusMode == 1 ? 0 : 1;
-                        }),
-                        child: Text(
-                          'Put >',
-                          style: TextStyle(
-                            color: _chainFocusMode == 1
-                                ? const Color(0xFFF23645)
-                                : muted,
-                            fontSize: 11,
-                            fontWeight: _chainFocusMode == 1
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                // Optional Chain Settings Row
-                if (_showChainSettings)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: surfaceBg,
-                      border: Border(bottom: BorderSide(color: border)),
                     ),
-                    child: Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: <Widget>[
-                        _TopBtn(
-                          label: 'OI Bars',
-                          active: _showChainOiBars,
-                          surface: panelBg,
-                          border: border,
-                          accent: accent,
-                          fg: fg,
-                          onTap: () => setState(
-                            () => _showChainOiBars = !_showChainOiBars,
+                    if (_showChainSearch)
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: surfaceBg,
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border.all(color: border),
+                          ),
+                          child: EditableText(
+                            key: const ValueKey<String>('opt_chain_search'),
+                            controller: _chainFilterCtrl,
+                            focusNode: _chainFilterFocus,
+                            style: TextStyle(color: fg, fontSize: 11),
+                            cursorColor: accent,
+                            backgroundCursorColor: surfaceBg,
+                            onChanged: (String v) =>
+                                setState(() => _chainFilter = v),
                           ),
                         ),
-                        _TopBtn(
-                          label: 'OI %',
-                          active: _showChainOiChg,
-                          surface: panelBg,
-                          border: border,
-                          accent: accent,
-                          fg: fg,
-                          onTap: () => setState(
-                            () => _showChainOiChg = !_showChainOiChg,
-                          ),
-                        ),
-                        _TopBtn(
-                          label: 'ATM ±2',
-                          active: _focusAtmOnly,
-                          surface: panelBg,
-                          border: border,
-                          accent: accent,
-                          fg: fg,
-                          onTap: () =>
-                              setState(() => _focusAtmOnly = !_focusAtmOnly),
-                        ),
-                      ],
-                    ),
-                  ),
-                // Column Labels: OI (K) | LTP | STRIKE ⇅ | LTP | OI (K)
-                Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                  child: Row(
-                    children: <Widget>[
-                      if (_chainFocusMode != 1)
-                        Expanded(
-                          child: Row(
-                            children: <Widget>[
-                              Text(
-                                _chainFocusMode == -1 ? 'OI / Δ' : 'OI (K)',
-                                style: TextStyle(color: muted, fontSize: 9.5),
-                              ),
-                              const Spacer(),
-                              Text(
-                                'LTP',
-                                style: TextStyle(color: muted, fontSize: 9.5),
-                              ),
-                            ],
-                          ),
-                        ),
-                      GestureDetector(
-                        key: const ValueKey<String>('opt_strike_sort'),
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => setState(
-                          () => _strikeDescending = !_strikeDescending,
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          child: Text(
-                            _strikeDescending ? 'STRIKE ↓' : 'STRIKE ↑',
-                            style: TextStyle(
-                              color: _strikeDescending ? accent : muted,
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-                      if (_chainFocusMode != -1)
-                        Expanded(
-                          child: Row(
-                            children: <Widget>[
-                              Text(
-                                'LTP',
-                                style: TextStyle(color: muted, fontSize: 9.5),
-                              ),
-                              const Spacer(),
-                              Text(
-                                _chainFocusMode == 1 ? 'OI / Δ' : 'OI (K)',
-                                style: TextStyle(color: muted, fontSize: 9.5),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: ListView(
-                    children: <Widget>[
-                      for (final row in rows) ...<Widget>[
-                        if (!spotInserted &&
-                            (_strikeDescending
-                                ? row.strike <= _niftySpot
-                                : row.strike >= _niftySpot))
-                          () {
-                            spotInserted = true;
-                            return GestureDetector(
-                              key: const ValueKey<String>('btn_spot_pill'),
-                              onTap: () => _loadOptionContract(
-                                symbol: 'NIFTY50 INDEX',
-                                basePrice: _niftySpot,
-                              ),
-                              child: Container(
-                                margin: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: _isDark
-                                      ? const Color(0xFFFFFFFF)
-                                      : const Color(0xFF0F172A),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: ValueListenableBuilder<double>(
-                                  valueListenable: _niftySpotNotifier,
-                                  builder: (BuildContext context, double spot, _) {
-                                    final d = spot - _niftyPrevClose;
-                                    final p = (d / _niftyPrevClose) * 100.0;
-                                    final up = d >= 0;
-                                    final line =
-                                        '${up ? '+' : ''}${d.toStringAsFixed(2)} (${p.toStringAsFixed(2)}%)';
-                                    return Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: <Widget>[
-                                        Flexible(
-                                          child: Text(
-                                            'NIFTY ${spot.toStringAsFixed(2)} ',
-                                            overflow: TextOverflow.ellipsis,
-                                            maxLines: 1,
-                                            style: TextStyle(
-                                              color: _isDark
-                                                  ? const Color(0xFF0F172A)
-                                                  : const Color(0xFFFFFFFF),
-                                              fontSize: 10.5,
-                                              fontWeight: FontWeight.w800,
-                                            ),
-                                          ),
-                                        ),
-                                        Flexible(
-                                          child: Text(
-                                            line,
-                                            overflow: TextOverflow.ellipsis,
-                                            maxLines: 1,
-                                            style: TextStyle(
-                                              color: up
-                                                  ? const Color(0xFF0B9981)
-                                                  : const Color(0xFFF23645),
-                                              fontSize: 10.5,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    );
-                                  },
-                                ),
-                              ),
-                            );
-                          }(),
-                        _OptionChainRowWidget(
-                          row: row,
-                          niftySpot: _niftySpot,
-                          maxOi: 11000.0,
-                          focusMode: _chainFocusMode,
-                          showOiBars: _showChainOiBars,
-                          showOiChg: _showChainOiChg,
-                          border: border,
-                          surface: surfaceBg,
-                          fg: fg,
-                          muted: muted,
-                          callBookmarked:
-                              _bookmarkedContracts.contains('${row.strike}_CE'),
-                          putBookmarked:
-                              _bookmarkedContracts.contains('${row.strike}_PE'),
-                          onOpenCall: () => _loadOptionContract(
-                            symbol: 'NIFTY $_selectedExpiry ${row.strike} Call',
-                            basePrice: row.callLtp,
-                          ),
-                          onOpenPut: () => _loadOptionContract(
-                            symbol: 'NIFTY $_selectedExpiry ${row.strike} Put',
-                            basePrice: row.putLtp,
-                          ),
-                          onToggleCallBookmark: () => setState(() {
-                            final k = '${row.strike}_CE';
-                            if (!_bookmarkedContracts.add(k)) {
-                              _bookmarkedContracts.remove(k);
-                              _setStatus(
-                                'Removed ${row.strike} CE from Watchlist',
-                              );
-                            } else {
-                              _setStatus(
-                                'Added ${row.strike} CE to Watchlist',
-                              );
-                            }
-                          }),
-                          onTogglePutBookmark: () => setState(() {
-                            final k = '${row.strike}_PE';
-                            if (!_bookmarkedContracts.add(k)) {
-                              _bookmarkedContracts.remove(k);
-                              _setStatus(
-                                'Removed ${row.strike} PE from Watchlist',
-                              );
-                            } else {
-                              _setStatus(
-                                'Added ${row.strike} PE to Watchlist',
-                              );
-                            }
-                          }),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            );
-          }(),
-        _SidebarTab.watchlist => () {
-            final optRows = _computedOptionRows;
-            final bookmarkedItems = <_SymbolItem>[
-              for (final key in _bookmarkedContracts)
-                for (final r in optRows)
-                  if (key == '${r.strike}_CE')
-                    _SymbolItem(
-                      symbol: 'NIFTY $_selectedExpiry ${r.strike} Call',
-                      exchange: 'NFO ★',
-                      ltp: r.callLtp,
-                      chgPct: r.callChgPct,
-                      volatility: 2.3,
-                    )
-                  else if (key == '${r.strike}_PE')
-                    _SymbolItem(
-                      symbol: 'NIFTY $_selectedExpiry ${r.strike} Put',
-                      exchange: 'NFO ★',
-                      ltp: r.putLtp,
-                      chgPct: r.putChgPct,
-                      volatility: 2.3,
-                    ),
-            ];
-            final watchItems = <_SymbolItem>[...bookmarkedItems, ..._symbolCatalog];
-
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  decoration: BoxDecoration(
-                    border: Border(bottom: BorderSide(color: border)),
-                  ),
-                  child: Row(
-                    children: <Widget>[
+                      )
+                    else
                       Expanded(
                         child: Text(
-                          'Watchlist (Shift+W)',
+                          'NIFTY50 Option Chain',
                           overflow: TextOverflow.ellipsis,
                           maxLines: 1,
                           style: TextStyle(
@@ -4855,98 +4646,401 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                           ),
                         ),
                       ),
+                    if (!hideCollapseButton) ...<Widget>[
                       const SizedBox(width: 6),
                       GestureDetector(
                         onTap: () => setState(() => _showOptionChain = false),
-                        child: Text('>>', style: TextStyle(color: muted)),
+                        child: Text(
+                          '>>',
+                          style: TextStyle(
+                            color: muted,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              // Row 2: < Call | Expiry ▾ + Settings ⚙ | Put >
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  border: Border(bottom: BorderSide(color: border)),
+                ),
+                child: Row(
+                  children: <Widget>[
+                    GestureDetector(
+                      key: const ValueKey<String>('opt_focus_call'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => setState(() {
+                        _chainFocusMode = _chainFocusMode == -1 ? 0 : -1;
+                      }),
+                      child: Text(
+                        '< Call',
+                        style: TextStyle(
+                          color: _chainFocusMode == -1
+                              ? const Color(0xFF0B9981)
+                              : muted,
+                          fontSize: 11,
+                          fontWeight: _chainFocusMode == -1
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    GestureDetector(
+                      key: const ValueKey<String>('opt_expiry_toggle'),
+                      onTap: () {
+                        setState(() {
+                          _selectedExpiry = _selectedExpiry == '15 Dec'
+                              ? '22 Dec'
+                              : '15 Dec';
+                        });
+                        // If user is currently viewing an option leg, refresh its series cleanly
+                        for (final r in _computedOptionRows) {
+                          if (_activeSymbol.contains('${r.strike} Call')) {
+                            _loadOptionContract(
+                              symbol: 'NIFTY $_selectedExpiry ${r.strike} Call',
+                              basePrice: r.callLtp,
+                            );
+                            break;
+                          } else if (_activeSymbol.contains(
+                            '${r.strike} Put',
+                          )) {
+                            _loadOptionContract(
+                              symbol: 'NIFTY $_selectedExpiry ${r.strike} Put',
+                              basePrice: r.putLtp,
+                            );
+                            break;
+                          }
+                        }
+                      },
+                      child: Text(
+                        '$_selectedExpiry ▾',
+                        style: TextStyle(
+                          color: fg,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      key: const ValueKey<String>('opt_chain_settings'),
+                      onTap: () => setState(
+                        () => _showChainSettings = !_showChainSettings,
+                      ),
+                      child: Text(
+                        '⚙',
+                        style: TextStyle(
+                          color: _showChainSettings ? accent : muted,
+                          fontSize: 11.5,
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    GestureDetector(
+                      key: const ValueKey<String>('opt_focus_put'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => setState(() {
+                        _chainFocusMode = _chainFocusMode == 1 ? 0 : 1;
+                      }),
+                      child: Text(
+                        'Put >',
+                        style: TextStyle(
+                          color: _chainFocusMode == 1
+                              ? const Color(0xFFF23645)
+                              : muted,
+                          fontSize: 11,
+                          fontWeight: _chainFocusMode == 1
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              // Optional Chain Settings Row
+              if (_showChainSettings)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: surfaceBg,
+                    border: Border(bottom: BorderSide(color: border)),
+                  ),
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: <Widget>[
+                      _TopBtn(
+                        label: 'OI Bars',
+                        active: _showChainOiBars,
+                        surface: panelBg,
+                        border: border,
+                        accent: accent,
+                        fg: fg,
+                        onTap: () => setState(
+                          () => _showChainOiBars = !_showChainOiBars,
+                        ),
+                      ),
+                      _TopBtn(
+                        label: 'OI %',
+                        active: _showChainOiChg,
+                        surface: panelBg,
+                        border: border,
+                        accent: accent,
+                        fg: fg,
+                        onTap: () =>
+                            setState(() => _showChainOiChg = !_showChainOiChg),
+                      ),
+                      _TopBtn(
+                        label: 'ATM ±2',
+                        active: _focusAtmOnly,
+                        surface: panelBg,
+                        border: border,
+                        accent: accent,
+                        fg: fg,
+                        onTap: () =>
+                            setState(() => _focusAtmOnly = !_focusAtmOnly),
                       ),
                     ],
                   ),
                 ),
-                Expanded(
-                  child: ListView(
-                    children: <Widget>[
-                      for (final item in watchItems)
-                        GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => _loadOptionContract(
-                            symbol: item.symbol,
-                            basePrice: item.ltp,
+              // Column Labels: OI (K) | LTP | STRIKE ⇅ | LTP | OI (K)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                child: Row(
+                  children: <Widget>[
+                    if (_chainFocusMode != 1)
+                      Expanded(
+                        child: Row(
+                          children: <Widget>[
+                            Text(
+                              _chainFocusMode == -1 ? 'OI / Δ' : 'OI (K)',
+                              style: TextStyle(color: muted, fontSize: 9.5),
+                            ),
+                            const Spacer(),
+                            Text(
+                              'LTP',
+                              style: TextStyle(color: muted, fontSize: 9.5),
+                            ),
+                          ],
+                        ),
+                      ),
+                    GestureDetector(
+                      key: const ValueKey<String>('opt_strike_sort'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => setState(
+                        () => _strikeDescending = !_strikeDescending,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: Text(
+                          _strikeDescending ? 'STRIKE ↓' : 'STRIKE ↑',
+                          style: TextStyle(
+                            color: _strikeDescending ? accent : muted,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
                           ),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 8,
+                        ),
+                      ),
+                    ),
+                    if (_chainFocusMode != -1)
+                      Expanded(
+                        child: Row(
+                          children: <Widget>[
+                            Text(
+                              'LTP',
+                              style: TextStyle(color: muted, fontSize: 9.5),
                             ),
-                            decoration: BoxDecoration(
-                              border: Border(bottom: BorderSide(color: border)),
+                            const Spacer(),
+                            Text(
+                              _chainFocusMode == 1 ? 'OI / Δ' : 'OI (K)',
+                              style: TextStyle(color: muted, fontSize: 9.5),
                             ),
-                            child: Row(
-                              children: <Widget>[
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: ListView(
+                  children: <Widget>[
+                    for (final row in rows) ...<Widget>[
+                      if (!spotInserted &&
+                          (_strikeDescending
+                              ? row.strike <= _niftySpot
+                              : row.strike >= _niftySpot))
+                        () {
+                          spotInserted = true;
+                          return GestureDetector(
+                            key: const ValueKey<String>('btn_spot_pill'),
+                            onTap: () => _loadOptionContract(
+                              symbol: 'NIFTY50 INDEX',
+                              basePrice: _niftySpot,
+                            ),
+                            child: Container(
+                              margin: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _isDark
+                                    ? const Color(0xFFFFFFFF)
+                                    : const Color(0xFF0F172A),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: ValueListenableBuilder<double>(
+                                valueListenable: _niftySpotNotifier,
+                                builder: (BuildContext context, double spot, _) {
+                                  final d = spot - _niftyPrevClose;
+                                  final p = (d / _niftyPrevClose) * 100.0;
+                                  final up = d >= 0;
+                                  final line =
+                                      '${up ? '+' : ''}${d.toStringAsFixed(2)} (${p.toStringAsFixed(2)}%)';
+                                  return Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
                                     children: <Widget>[
-                                      Text(
-                                        item.symbol,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: fg,
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w600,
+                                      Flexible(
+                                        child: Text(
+                                          'NIFTY ${spot.toStringAsFixed(2)} ',
+                                          overflow: TextOverflow.ellipsis,
+                                          maxLines: 1,
+                                          style: TextStyle(
+                                            color: _isDark
+                                                ? const Color(0xFF0F172A)
+                                                : const Color(0xFFFFFFFF),
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w800,
+                                          ),
                                         ),
                                       ),
-                                      Text(
-                                        item.exchange,
-                                        style: TextStyle(
-                                          color: item.exchange.contains('★')
-                                              ? const Color(0xFFF59E0B)
-                                              : muted,
-                                          fontSize: 9.5,
+                                      Flexible(
+                                        child: Text(
+                                          line,
+                                          overflow: TextOverflow.ellipsis,
+                                          maxLines: 1,
+                                          style: TextStyle(
+                                            color: up
+                                                ? const Color(0xFF0B9981)
+                                                : const Color(0xFFF23645),
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w700,
+                                          ),
                                         ),
                                       ),
                                     ],
-                                  ),
-                                ),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: <Widget>[
-                                    Text(
-                                      item.ltp.toStringAsFixed(2),
-                                      style: TextStyle(
-                                        color: fg,
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    Text(
-                                      '${item.chgPct >= 0 ? '+' : ''}${item.chgPct.toStringAsFixed(2)}%',
-                                      style: TextStyle(
-                                        color: item.chgPct >= 0
-                                            ? const Color(0xFF0B9981)
-                                            : const Color(0xFFF23645),
-                                        fontSize: 10,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
+                                  );
+                                },
+                              ),
                             ),
-                          ),
+                          );
+                        }(),
+                      _OptionChainRowWidget(
+                        row: row,
+                        niftySpot: _niftySpot,
+                        maxOi: 11000.0,
+                        focusMode: _chainFocusMode,
+                        showOiBars: _showChainOiBars,
+                        showOiChg: _showChainOiChg,
+                        border: border,
+                        surface: surfaceBg,
+                        fg: fg,
+                        muted: muted,
+                        callBookmarked: _bookmarkedContracts.contains(
+                          '${row.strike}_CE',
                         ),
+                        putBookmarked: _bookmarkedContracts.contains(
+                          '${row.strike}_PE',
+                        ),
+                        onOpenCall: () => _loadOptionContract(
+                          symbol: 'NIFTY $_selectedExpiry ${row.strike} Call',
+                          basePrice: row.callLtp,
+                        ),
+                        onOpenPut: () => _loadOptionContract(
+                          symbol: 'NIFTY $_selectedExpiry ${row.strike} Put',
+                          basePrice: row.putLtp,
+                        ),
+                        onToggleCallBookmark: () => setState(() {
+                          final k = '${row.strike}_CE';
+                          if (!_bookmarkedContracts.add(k)) {
+                            _bookmarkedContracts.remove(k);
+                            _setStatus(
+                              'Removed ${row.strike} CE from Watchlist',
+                            );
+                          } else {
+                            _setStatus('Added ${row.strike} CE to Watchlist');
+                          }
+                        }),
+                        onTogglePutBookmark: () => setState(() {
+                          final k = '${row.strike}_PE';
+                          if (!_bookmarkedContracts.add(k)) {
+                            _bookmarkedContracts.remove(k);
+                            _setStatus(
+                              'Removed ${row.strike} PE from Watchlist',
+                            );
+                          } else {
+                            _setStatus('Added ${row.strike} PE to Watchlist');
+                          }
+                        }),
+                      ),
                     ],
-                  ),
+                  ],
                 ),
-              ],
-            );
-          }(),
-        _SidebarTab.scanners => Column(
+              ),
+            ],
+          );
+        }(),
+        _SidebarTab.watchlist => () {
+          final optRows = _computedOptionRows;
+          final bookmarkedItems = <_SymbolItem>[
+            for (final key in _bookmarkedContracts)
+              for (final r in optRows)
+                if (key == '${r.strike}_CE')
+                  _SymbolItem(
+                    symbol: 'NIFTY $_selectedExpiry ${r.strike} Call',
+                    exchange: 'NFO ★',
+                    ltp: r.callLtp,
+                    chgPct: r.callChgPct,
+                    volatility: 2.3,
+                  )
+                else if (key == '${r.strike}_PE')
+                  _SymbolItem(
+                    symbol: 'NIFTY $_selectedExpiry ${r.strike} Put',
+                    exchange: 'NFO ★',
+                    ltp: r.putLtp,
+                    chgPct: r.putChgPct,
+                    volatility: 2.3,
+                  ),
+          ];
+          final watchItems = <_SymbolItem>[
+            ...bookmarkedItems,
+            ..._symbolCatalog,
+          ];
+
+          return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   border: Border(bottom: BorderSide(color: border)),
                 ),
@@ -4954,7 +5048,7 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                   children: <Widget>[
                     Expanded(
                       child: Text(
-                        'Intraday Scanners (Shift+C)',
+                        'Watchlist (Shift+W)',
                         overflow: TextOverflow.ellipsis,
                         maxLines: 1,
                         style: TextStyle(
@@ -4975,47 +5069,17 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
               Expanded(
                 child: ListView(
                   children: <Widget>[
-                    for (final entry in <({
-                      String symbol,
-                      String signal,
-                      double price,
-                      bool bull,
-                    })>[
-                      (
-                        symbol: 'NIFTY50 INDEX',
-                        signal: 'EMA 20 Breakout + 2.4x Vol',
-                        price: 25921.80,
-                        bull: true,
-                      ),
-                      (
-                        symbol: 'NIFTY 15 Dec 25850 Put',
-                        signal: 'VWAP Breakdown Momentum',
-                        price: 94.50,
-                        bull: false,
-                      ),
-                      (
-                        symbol: 'RELIANCE',
-                        signal: 'Opening Range Breakout (ORB)',
-                        price: 1312.40,
-                        bull: true,
-                      ),
-                      (
-                        symbol: 'BANKNIFTY',
-                        signal: 'ADX > 28 Trend Continuation',
-                        price: 53647.10,
-                        bull: true,
-                      ),
-                    ])
+                    for (final item in watchItems)
                       GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: () => _loadOptionContract(
-                          symbol: entry.symbol,
-                          basePrice: entry.price,
+                          symbol: item.symbol,
+                          basePrice: item.ltp,
                         ),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 10,
-                            vertical: 9,
+                            vertical: 8,
                           ),
                           decoration: BoxDecoration(
                             border: Border(bottom: BorderSide(color: border)),
@@ -5027,32 +5091,47 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: <Widget>[
                                     Text(
-                                      entry.symbol,
+                                      item.symbol,
+                                      overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
                                         color: fg,
                                         fontSize: 11.5,
-                                        fontWeight: FontWeight.w700,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
                                     Text(
-                                      entry.signal,
+                                      item.exchange,
                                       style: TextStyle(
-                                        color: entry.bull
-                                            ? const Color(0xFF0B9981)
-                                            : const Color(0xFFF23645),
-                                        fontSize: 10,
+                                        color: item.exchange.contains('★')
+                                            ? const Color(0xFFF59E0B)
+                                            : muted,
+                                        fontSize: 9.5,
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
-                              Text(
-                                entry.price.toStringAsFixed(2),
-                                style: TextStyle(
-                                  color: fg,
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: <Widget>[
+                                  Text(
+                                    item.ltp.toStringAsFixed(2),
+                                    style: TextStyle(
+                                      color: fg,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${item.chgPct >= 0 ? '+' : ''}${item.chgPct.toStringAsFixed(2)}%',
+                                    style: TextStyle(
+                                      color: item.chgPct >= 0
+                                          ? const Color(0xFF0B9981)
+                                          : const Color(0xFFF23645),
+                                      fontSize: 10,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
@@ -5062,31 +5141,156 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
                 ),
               ),
             ],
-          ),
+          );
+        }(),
+        _SidebarTab.scanners => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: border)),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      'Intraday Scanners (Shift+C)',
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
+                      style: TextStyle(
+                        color: fg,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  GestureDetector(
+                    onTap: () => setState(() => _showOptionChain = false),
+                    child: Text('>>', style: TextStyle(color: muted)),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                children: <Widget>[
+                  for (final entry
+                      in <
+                        ({
+                          String symbol,
+                          String signal,
+                          double price,
+                          bool bull,
+                        })
+                      >[
+                        (
+                          symbol: 'NIFTY50 INDEX',
+                          signal: 'EMA 20 Breakout + 2.4x Vol',
+                          price: 25921.80,
+                          bull: true,
+                        ),
+                        (
+                          symbol: 'NIFTY 15 Dec 25850 Put',
+                          signal: 'VWAP Breakdown Momentum',
+                          price: 94.50,
+                          bull: false,
+                        ),
+                        (
+                          symbol: 'RELIANCE',
+                          signal: 'Opening Range Breakout (ORB)',
+                          price: 1312.40,
+                          bull: true,
+                        ),
+                        (
+                          symbol: 'BANKNIFTY',
+                          signal: 'ADX > 28 Trend Continuation',
+                          price: 53647.10,
+                          bull: true,
+                        ),
+                      ])
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => _loadOptionContract(
+                        symbol: entry.symbol,
+                        basePrice: entry.price,
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 9,
+                        ),
+                        decoration: BoxDecoration(
+                          border: Border(bottom: BorderSide(color: border)),
+                        ),
+                        child: Row(
+                          children: <Widget>[
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  Text(
+                                    entry.symbol,
+                                    style: TextStyle(
+                                      color: fg,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  Text(
+                                    entry.signal,
+                                    style: TextStyle(
+                                      color: entry.bull
+                                          ? const Color(0xFF0B9981)
+                                          : const Color(0xFFF23645),
+                                      fontSize: 10,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Text(
+                              entry.price.toStringAsFixed(2),
+                              style: TextStyle(
+                                color: fg,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
         _SidebarTab.objectTree => ObjectTreePanel(
-            chartController: _primaryCtrl,
-            indicatorController: _primaryInd,
-            drawController: _drawCtrl,
-            compareController: _compareCtrl,
-            backgroundColor: panelBg,
-            surfaceColor: surfaceBg,
-            borderColor: border,
-            foregroundColor: fg,
-            mutedColor: muted,
-            accentColor: accent,
-          ),
+          chartController: _primaryCtrl,
+          indicatorController: _primaryInd,
+          drawController: _drawCtrl,
+          compareController: _compareCtrl,
+          backgroundColor: panelBg,
+          surfaceColor: surfaceBg,
+          borderColor: border,
+          foregroundColor: fg,
+          mutedColor: muted,
+          accentColor: accent,
+        ),
         _SidebarTab.dataWindow => DataWindowPanel(
-            chartController: _primaryCtrl,
-            crossHairController: _crossCtrl,
-            indicatorController: _primaryInd,
-            compareController: _compareCtrl,
-            symbolLabel: _activeSymbol,
-            backgroundColor: panelBg,
-            surfaceColor: surfaceBg,
-            borderColor: border,
-            foregroundColor: fg,
-            mutedColor: muted,
-          ),
+          chartController: _primaryCtrl,
+          crossHairController: _crossCtrl,
+          indicatorController: _primaryInd,
+          compareController: _compareCtrl,
+          symbolLabel: _activeSymbol,
+          backgroundColor: panelBg,
+          surfaceColor: surfaceBg,
+          borderColor: border,
+          foregroundColor: fg,
+          mutedColor: muted,
+        ),
       },
     );
   }
@@ -5121,71 +5325,69 @@ class _TradingWorkspaceState extends State<_TradingWorkspace> {
 
     return switch (_layout) {
       _WorkspaceLayout.single => FintechMultiPaneChart(
-          controller: _primaryCtrl,
-          indicatorController: _primaryInd,
-          crossHairController: _crossCtrl,
-          drawController: _drawCtrl,
-          drawingBuilderController: _builderCtrl,
-          tradeOverlayController: _tradeCtrl,
-          compareController: _compareCtrl,
-          onQuickOrderRequested: onQuickOrder,
-          onCreateAlertAtPrice: onCreateAlert,
-          onOpenChartSettings: () =>
-              setState(() => _showCanvasSettings = true),
-          onOpenIndicators: () =>
-              setState(() => _showIndicatorsPanel = true),
-          enableTapAndTrade: _tapAndTradeEnabled,
-          showInlineOhlc: showInlineOhlc,
-          showDrawingStepBanner: showInlineOhlc,
-          theme: theme,
-          symbolLabel: _activeSymbol,
-        ),
+        controller: _primaryCtrl,
+        indicatorController: _primaryInd,
+        crossHairController: _crossCtrl,
+        drawController: _drawCtrl,
+        drawingBuilderController: _builderCtrl,
+        tradeOverlayController: _tradeCtrl,
+        compareController: _compareCtrl,
+        onQuickOrderRequested: onQuickOrder,
+        onCreateAlertAtPrice: onCreateAlert,
+        onOpenChartSettings: () => setState(() => _showCanvasSettings = true),
+        onOpenIndicators: () => setState(() => _showIndicatorsPanel = true),
+        enableTapAndTrade: _tapAndTradeEnabled,
+        showInlineOhlc: showInlineOhlc,
+        showDrawingStepBanner: showInlineOhlc,
+        theme: theme,
+        symbolLabel: _activeSymbol,
+      ),
       _WorkspaceLayout.dual => FintechDualChart(
-          primaryController: _primaryCtrl,
-          secondaryController: _secondaryCtrl,
-          primaryIndicatorController: _primaryInd,
-          secondaryIndicatorController: _secondaryInd,
-          primaryDrawController: _drawCtrl,
-          primaryDrawingBuilder: _builderCtrl,
-          primaryTradeController: _tradeCtrl,
-          primarySymbolLabel: _activeSymbol,
-          secondarySymbolLabel: 'OPTION LEG',
-          theme: theme,
-          syncMode: DualChartSyncMode.fullViewport,
-        ),
+        primaryController: _primaryCtrl,
+        secondaryController: _secondaryCtrl,
+        primaryIndicatorController: _primaryInd,
+        secondaryIndicatorController: _secondaryInd,
+        primaryDrawController: _drawCtrl,
+        primaryDrawingBuilder: _builderCtrl,
+        primaryTradeController: _tradeCtrl,
+        primarySymbolLabel: _activeSymbol,
+        secondarySymbolLabel: 'OPTION LEG',
+        theme: theme,
+        syncMode: DualChartSyncMode.fullViewport,
+      ),
       _WorkspaceLayout.grid4 => FintechMultiChartGrid(
-          preset: ChartGridPreset.grid4,
-          theme: theme,
-          syncViewport: true,
-          panes: <ChartGridPaneData>[
-            ChartGridPaneData(
-              id: 'p_nifty',
-              controller: _primaryCtrl,
-              symbolLabel: _activeSymbol,
-              indicatorController: _primaryInd,
-              drawController: _drawCtrl,
-              drawingBuilderController: _builderCtrl,
-              tradeOverlayController: _tradeCtrl,
-              onQuickOrderRequested: onQuickOrder,
-            ),
-            ChartGridPaneData(
-              id: 'p_opt',
-              controller: _secondaryCtrl,
-              symbolLabel: 'NIFTY 25850 PE',
-              indicatorController: _secondaryInd,
-            ),
-            ChartGridPaneData(
-              id: 'p_bnf',
-              controller: _bankNiftyCtrl,
-              symbolLabel: 'BANKNIFTY',
-            ),
-            ChartGridPaneData(
-              id: 'p_sensex',
-              controller: _sensexCtrl,
-              symbolLabel: 'SENSEX',
-            ),
-          ],
-        ),
+        preset: ChartGridPreset.grid4,
+        theme: theme,
+        syncViewport: true,
+        panes: <ChartGridPaneData>[
+          ChartGridPaneData(
+            id: 'p_nifty',
+            controller: _primaryCtrl,
+            symbolLabel: _activeSymbol,
+            indicatorController: _primaryInd,
+            drawController: _drawCtrl,
+            drawingBuilderController: _builderCtrl,
+            tradeOverlayController: _tradeCtrl,
+            onQuickOrderRequested: onQuickOrder,
+          ),
+          ChartGridPaneData(
+            id: 'p_opt',
+            controller: _secondaryCtrl,
+            symbolLabel: 'NIFTY 25850 PE',
+            indicatorController: _secondaryInd,
+          ),
+          ChartGridPaneData(
+            id: 'p_bnf',
+            controller: _bankNiftyCtrl,
+            symbolLabel: 'BANKNIFTY',
+          ),
+          ChartGridPaneData(
+            id: 'p_sensex',
+            controller: _sensexCtrl,
+            symbolLabel: 'SENSEX',
+          ),
+        ],
+      ),
     };
   }
 }
@@ -5412,16 +5614,16 @@ class _OptionChainRowWidgetState extends State<_OptionChainRowWidget> {
                       color: widget.row.strike == 25700
                           ? bull.withValues(alpha: 0.16)
                           : (widget.row.strike == 26000
-                              ? bear.withValues(alpha: 0.16)
-                              : widget.fg.withValues(alpha: 0.12)),
+                                ? bear.withValues(alpha: 0.16)
+                                : widget.fg.withValues(alpha: 0.12)),
                       borderRadius: BorderRadius.circular(3),
                     ),
                     child: Text(
                       widget.row.strike == 25700
                           ? 'OI support'
                           : (widget.row.strike == 25900
-                              ? 'Max Pain'
-                              : 'OI resistance'),
+                                ? 'Max Pain'
+                                : 'OI resistance'),
                       style: TextStyle(
                         color: widget.row.strike == 25700
                             ? bull
@@ -5560,10 +5762,7 @@ class _HoverIcons extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: border),
             ),
-            child: Text(
-              '📊',
-              style: TextStyle(color: fg, fontSize: 11),
-            ),
+            child: Text('📊', style: TextStyle(color: fg, fontSize: 11)),
           ),
         ),
         const SizedBox(width: 4),
@@ -5619,11 +5818,11 @@ class _RailTabBtn extends StatelessWidget {
         width: 48,
         padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
         decoration: BoxDecoration(
-          color: active ? accent.withValues(alpha: 0.16) : const Color(0x00000000),
+          color: active
+              ? accent.withValues(alpha: 0.16)
+              : const Color(0x00000000),
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(
-            color: active ? accent : const Color(0x00000000),
-          ),
+          border: Border.all(color: active ? accent : const Color(0x00000000)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -5683,8 +5882,9 @@ class _SymbolSearchModal extends StatefulWidget {
 }
 
 class _SymbolSearchModalState extends State<_SymbolSearchModal> {
-  late final TextEditingController _ctrl =
-      TextEditingController(text: widget.query);
+  late final TextEditingController _ctrl = TextEditingController(
+    text: widget.query,
+  );
   final FocusNode _focus = FocusNode();
 
   @override
@@ -5708,8 +5908,8 @@ class _SymbolSearchModalState extends State<_SymbolSearchModal> {
     final filtered = q.isEmpty
         ? widget.catalog
         : widget.catalog
-            .where((s) => s.symbol.toLowerCase().contains(q))
-            .toList(growable: false);
+              .where((s) => s.symbol.toLowerCase().contains(q))
+              .toList(growable: false);
 
     final size = MediaQuery.sizeOf(context);
     return Container(

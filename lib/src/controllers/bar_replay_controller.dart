@@ -45,23 +45,23 @@ class BarReplayController extends ChangeNotifier with FrameSafeNotifier {
   /// Latest candle revealed in the replay, or `null` when inactive/empty.
   Candle? get currentCandle =>
       (_isActive && _currentIndex >= 0 && _currentIndex < _fullHistory.length)
-          ? _fullHistory[_currentIndex]
-          : null;
+      ? _fullHistory[_currentIndex]
+      : null;
 
   /// Starts replay mode anchored at [startIndex] (defaults to roughly 60% of
   /// history so both context and future bars exist).
-  void startReplay({
-    int? startIndex,
-    List<Candle>? fullHistory,
-  }) {
-    final source = fullHistory ??
-        (_isActive ? _fullHistory : chartController.candles);
+  void startReplay({int? startIndex, List<Candle>? fullHistory}) {
+    final source =
+        fullHistory ?? (_isActive ? _fullHistory : chartController.candles);
     if (source.length < 2) return;
 
     pause();
     _fullHistory = List<Candle>.unmodifiable(source);
     final defaultIdx = math.max(1, (_fullHistory.length * 0.6).floor());
-    _currentIndex = (startIndex ?? defaultIdx).clamp(0, _fullHistory.length - 1);
+    _currentIndex = (startIndex ?? defaultIdx).clamp(
+      0,
+      _fullHistory.length - 1,
+    );
     _isActive = true;
 
     chartController.setCandles(

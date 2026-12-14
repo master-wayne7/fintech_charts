@@ -169,16 +169,16 @@ abstract final class GannMath {
   /// Standard Gann fan slopes (`priceMultiplier / timeMultiplier`).
   static const List<(String label, double slopeRatio)> defaultFanAngles =
       <(String, double)>[
-    ('1x8', 8.0),
-    ('1x4', 4.0),
-    ('1x3', 3.0),
-    ('1x2', 2.0),
-    ('1x1', 1.0),
-    ('2x1', 0.5),
-    ('3x1', 1.0 / 3.0),
-    ('4x1', 0.25),
-    ('8x1', 0.125),
-  ];
+        ('1x8', 8.0),
+        ('1x4', 4.0),
+        ('1x3', 3.0),
+        ('1x2', 2.0),
+        ('1x1', 1.0),
+        ('2x1', 0.5),
+        ('3x1', 1.0 / 3.0),
+        ('4x1', 0.25),
+        ('8x1', 0.125),
+      ];
 }
 
 /// Elliot Wave cycle degrees controlling vertex label formatting.
@@ -223,7 +223,9 @@ abstract final class ElliotWaveMath {
       _ => _impulse,
     };
 
-    return base.map((token) => _formatToken(token, degree)).toList(growable: false);
+    return base
+        .map((token) => _formatToken(token, degree))
+        .toList(growable: false);
   }
 
   static String _formatToken(String token, ElliotWaveDegree degree) {
@@ -361,13 +363,22 @@ class LongShortMetrics {
     double? explicitStopPrice,
   }) {
     final rawReward = (endPrice - entryPrice).abs();
-    final safeReward = rawReward > 1e-6 ? rawReward : math.max(1.0, entryPrice * 0.01);
+    final safeReward = rawReward > 1e-6
+        ? rawReward
+        : math.max(1.0, entryPrice * 0.01);
 
     final target = isLong
-        ? math.max(entryPrice + safeReward * 0.01, endPrice > entryPrice ? endPrice : entryPrice + safeReward)
-        : math.min(entryPrice - safeReward * 0.01, endPrice < entryPrice ? endPrice : entryPrice - safeReward);
+        ? math.max(
+            entryPrice + safeReward * 0.01,
+            endPrice > entryPrice ? endPrice : entryPrice + safeReward,
+          )
+        : math.min(
+            entryPrice - safeReward * 0.01,
+            endPrice < entryPrice ? endPrice : entryPrice - safeReward,
+          );
 
-    final stop = explicitStopPrice ??
+    final stop =
+        explicitStopPrice ??
         (isLong
             ? entryPrice - (target - entryPrice) * 0.5
             : entryPrice + (entryPrice - target) * 0.5);
@@ -423,12 +434,7 @@ class AnchoredVwapPoint {
 }
 
 /// Source price field used for Anchored VWAP.
-enum AnchoredVwapSource {
-  hlc3,
-  ohlc4,
-  hl2,
-  close,
-}
+enum AnchoredVwapSource { hlc3, ohlc4, hl2, close }
 
 /// Computes cumulative Anchored VWAP and standard-deviation bands starting from
 /// an arbitrary anchor timestamp.
