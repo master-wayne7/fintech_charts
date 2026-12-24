@@ -1,7 +1,7 @@
 name: fintech_charts_example
 description: Interactive Web & Desktop showcase for fintech_charts with high-frequency tick stress, split-screen & Option Chain hover, 37 drawings, indicators, trading overlays, PNG snapshot, and Pine-style DSL backtesting.
 publish_to: 'none'
-version: 1.0.0+1
+version: 2.0.0+2
 
 environment:
   sdk: ^3.14.0
