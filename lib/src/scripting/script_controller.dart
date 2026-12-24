@@ -99,6 +99,18 @@ if close >= e {
   barcolor(color.purple)
 }''',
     ),
+    ScriptPreset(
+      name: 'MACD + Supertrend',
+      source: '''strategy('MACD + Supertrend', overlay=true, initial_capital=100000, qty=10)
+[trend, direction] = ta.supertrend(3, 10)
+[macd, signal, hist] = ta.macd(close, 12, 26, 9)
+isUp = direction < 0
+plot(isUp ? trend : na, title='Up', color=color.green, linewidth=1.8)
+plot(isUp ? na : trend, title='Down', color=color.red, linewidth=1.8)
+if isUp and ta.crossover(macd, signal)
+  strategy.entry('Long', 'long')
+strategy.close('Long', when=not isUp)''',
+    ),
   ];
 
   /// Bound chart controller.
@@ -115,10 +127,13 @@ if close >= e {
 
   String _source;
   bool _enabled = true;
+  ScriptSession? _session;
+  bool _compileFailed = false;
   ScriptExecutionResult? _lastResult;
   String? _lastError;
 
   int _lastCandleCount = -1;
+  int _lastHistoryRevision = -1;
   Candle? _lastHeadCandle;
   Candle? _lastTailCandle;
   CandleChartType? _lastChartType;
@@ -138,6 +153,10 @@ if close >= e {
   /// Latest backtest report, if the script defined strategy entries/orders.
   BacktestReport? get backtestReport => _lastResult?.backtestReport;
 
+  /// Diagnostic count of runs over the whole series since the last [evaluate].
+  /// Live ticks and new bars normally execute only the latest bars.
+  int get fullRunCount => _session?.fullRunCount ?? 0;
+
   /// Compiles and runs [nextSource], updating attached indicator/trade overlays.
   bool applyScript(String nextSource) {
     _source = nextSource;
@@ -148,6 +167,7 @@ if close >= e {
   /// Clears active script outputs and backtest fills without erasing [source].
   void clearOutput() {
     _enabled = false;
+    _session = null;
     _lastResult = null;
     _lastError = null;
     indicatorController?.removeCustomOutput(scriptId);
@@ -159,6 +179,8 @@ if close >= e {
   /// Re-evaluates [source] against current chart candles. Returns `true` if
   /// compilation and evaluation succeeded cleanly.
   bool evaluate() {
+    _session = null;
+    _compileFailed = false;
     if (!_enabled || _source.trim().isEmpty) {
       _lastResult = null;
       _lastError = null;
@@ -169,11 +191,26 @@ if close >= e {
     }
 
     try {
-      final result = ScriptEngine.run(
-        source: _source,
-        candles: chartController.displayCandles,
+      _session = ScriptSession(
+        program: ScriptParser.parseSource(_source),
         outputInstanceId: scriptId,
       );
+    } catch (e) {
+      _compileFailed = true;
+      _lastError = e.toString();
+      notifyListenersFrameSafe();
+      return false;
+    }
+    return _run(historyChanged: false, live: false);
+  }
+
+  bool _run({required bool historyChanged, required bool live}) {
+    try {
+      final result = _session!.update(
+        chartController.displayCandles,
+        historyChanged: historyChanged,
+      );
+      final previous = _lastResult;
       _lastResult = result;
       _lastError = null;
 
@@ -186,44 +223,71 @@ if close >= e {
         }
       }
 
-      if (tradeOverlayController != null) {
+      // Republishing closes an open execution card, so skip unchanged fills.
+      if (tradeOverlayController != null &&
+          (!live || !_sameFills(previous?.executions, result.executions))) {
         tradeOverlayController!.setExecutions(result.executions);
       }
       chartController.setBarColorOverrides(result.barColors);
 
       notifyListenersFrameSafe();
       return true;
-    } on ScriptCompileException catch (e) {
-      _lastError = e.toString();
-      notifyListenersFrameSafe();
-      return false;
     } catch (e) {
-      _lastError = e.toString();
-      notifyListenersFrameSafe();
+      final message = e.toString();
+      if (!live || message != _lastError) {
+        _lastError = message;
+        notifyListenersFrameSafe();
+      }
       return false;
     }
+  }
+
+  static bool _sameFills(
+    List<ChartTradeExecution>? a,
+    List<ChartTradeExecution> b,
+  ) {
+    if (a == null || a.length != b.length) return false;
+    for (var i = b.length - 1; i >= 0; i--) {
+      final (x, y) = (a[i], b[i]);
+      if (x.id != y.id ||
+          x.timestampMs != y.timestampMs ||
+          x.price != y.price ||
+          x.quantity != y.quantity ||
+          x.side != y.side ||
+          x.note != y.note) {
+        return false;
+      }
+    }
+    return true;
   }
 
   void _onChartChanged() {
     final list = chartController.displayCandles;
     final head = list.isEmpty ? null : list.first;
     final tail = list.isEmpty ? null : list.last;
+    final historyChanged =
+        chartController.historyRevision != _lastHistoryRevision ||
+        chartController.chartType != _lastChartType;
     final changed =
+        historyChanged ||
         list.length != _lastCandleCount ||
         head != _lastHeadCandle ||
-        tail != _lastTailCandle ||
-        chartController.chartType != _lastChartType;
+        tail != _lastTailCandle;
     if (!changed) return;
 
     _captureSignature();
-    if (_enabled && _source.trim().isNotEmpty) {
+    if (!_enabled || _source.trim().isEmpty || _compileFailed) return;
+    if (_session == null) {
       evaluate();
+    } else {
+      _run(historyChanged: historyChanged, live: true);
     }
   }
 
   void _captureSignature() {
     final list = chartController.displayCandles;
     _lastCandleCount = list.length;
+    _lastHistoryRevision = chartController.historyRevision;
     _lastHeadCandle = list.isEmpty ? null : list.first;
     _lastTailCandle = list.isEmpty ? null : list.last;
     _lastChartType = chartController.chartType;

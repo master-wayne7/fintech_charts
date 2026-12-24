@@ -2,10 +2,12 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import '../indicators/indicator_models.dart';
+import '../indicators/window_indicators.dart';
 import '../models/candle.dart';
 import '../trading/trade_models.dart';
 import 'backtest_models.dart';
 import 'script_ast.dart';
+import 'script_studies.dart';
 
 /// Compiles and evaluates custom Pine-inspired scripts over OHLCV [Candle]s,
 /// generating plot outputs (`plot`, `hline`, `fill`) and optional backtested
@@ -42,6 +44,53 @@ class ScriptEngine {
   }
 }
 
+/// Runs one parsed script repeatedly over a live candle series.
+///
+/// The first [update] executes every bar. Later calls keep the state before
+/// the latest bar and execute only that bar plus any new ones, producing the
+/// same result as [ScriptEngine.executeProgram] over the whole series.
+class ScriptSession {
+  /// Creates a [ScriptSession] for [program].
+  ScriptSession({
+    required this.program,
+    this.outputInstanceId = 'custom_script',
+  });
+
+  /// Parsed script to run.
+  final ScriptProgram program;
+
+  /// Identifier assigned to the generated output.
+  final String outputInstanceId;
+
+  _ScriptVm? _vm;
+  int _fullRunCount = 0;
+
+  /// Diagnostic count of runs that executed the whole series.
+  int get fullRunCount => _fullRunCount;
+
+  /// Brings the script up to date with [candles].
+  ///
+  /// Set [historyChanged] when bars before the previous latest bar may differ
+  /// (see `CandleChartController.historyRevision`).
+  ScriptExecutionResult update(
+    List<Candle> candles, {
+    bool historyChanged = false,
+  }) {
+    var vm = _vm;
+    if (vm == null || historyChanged || !vm.canContinueWith(candles)) {
+      _fullRunCount++;
+      vm = _vm = _ScriptVm(
+        program: program,
+        candles: candles,
+        outputInstanceId: outputInstanceId,
+      );
+    } else {
+      vm.candles = candles;
+    }
+    return vm.run();
+  }
+}
+
 class _PlotTrack {
   _PlotTrack({
     required this.id,
@@ -50,7 +99,7 @@ class _PlotTrack {
     required this.style,
     required this.strokeWidth,
     required int length,
-  }) : values = List<double?>.filled(length, null);
+  }) : values = List<double?>.filled(length, null, growable: true);
 
   final String id;
   final String title;
@@ -79,17 +128,67 @@ class _OpenPosition {
   double? stopPrice;
   double? limitPrice;
   String? exitId;
+
+  _OpenPosition clone() =>
+      _OpenPosition(
+          entryId: entryId,
+          side: side,
+          quantity: quantity,
+          entryBarIndex: entryBarIndex,
+          entryTimestampMs: entryTimestampMs,
+          entryPrice: entryPrice,
+        )
+        ..stopPrice = stopPrice
+        ..limitPrice = limitPrice
+        ..exitId = exitId;
 }
 
 class _TaState {
   final List<double> inputs = <double>[];
-  double runningSum = 0.0;
+  double priceSum = 0.0;
+  double weight = 0.0;
+  int? day;
   double prevEma = double.nan;
   double prevRma = double.nan;
   double avgGain = double.nan;
   double avgLoss = double.nan;
   final List<double> prevLeft = <double>[];
   final List<double> prevRight = <double>[];
+
+  /// Captures the current state and returns a function restoring it. Lists only
+  /// ever grow, so their lengths are enough.
+  void Function() save() {
+    final inputCount = inputs.length;
+    final leftCount = prevLeft.length;
+    final rightCount = prevRight.length;
+    final (prices, weights, lastDay, ema, rma, gain, loss) = (
+      priceSum,
+      weight,
+      day,
+      prevEma,
+      prevRma,
+      avgGain,
+      avgLoss,
+    );
+    return () {
+      inputs.length = inputCount;
+      prevLeft.length = leftCount;
+      prevRight.length = rightCount;
+      priceSum = prices;
+      weight = weights;
+      day = lastDay;
+      prevEma = ema;
+      prevRma = rma;
+      avgGain = gain;
+      avgLoss = loss;
+    };
+  }
+}
+
+/// Drops entries added to the insertion-ordered [map] after it had [count].
+void _truncateMap<K, V>(Map<K, V> map, int count) {
+  if (map.length <= count) return;
+  map.keys.skip(count).toList().forEach(map.remove);
 }
 
 class _ScriptVm {
@@ -100,7 +199,7 @@ class _ScriptVm {
   });
 
   final ScriptProgram program;
-  final List<Candle> candles;
+  List<Candle> candles;
   final String outputInstanceId;
 
   String _title = 'Custom Script';
@@ -111,8 +210,12 @@ class _ScriptVm {
   double _commissionPct = 0.0;
 
   final Map<String, Object?> _vars = <String, Object?>{};
+  final Set<ScriptAssignStmt> _initialized = <ScriptAssignStmt>{};
   final Map<String, List<Object?>> _varHistory = <String, List<Object?>>{};
-  final Map<ScriptCallExpr, _TaState> _taStates = <ScriptCallExpr, _TaState>{};
+  final Map<(ScriptCallExpr, int), _TaState> _taStates =
+      <(ScriptCallExpr, int), _TaState>{};
+  final Map<Object, CandleStudy<Object>> _studies =
+      <Object, CandleStudy<Object>>{};
 
   final Map<String, _PlotTrack> _plots = <String, _PlotTrack>{};
   final List<String> _plotOrder = <String>[];
@@ -129,6 +232,160 @@ class _ScriptVm {
   final List<ChartTradeExecution> _executions = <ChartTradeExecution>[];
   final List<double> _equityCurve = <double>[];
   int _execCounter = 0;
+
+  // Resuming: restores the state before the latest bar, so it can be redone.
+  void Function()? _undoLatestBar;
+  int _latestBar = 0;
+  int _latestTimeMs = 0;
+  int _firstTimeMs = 0;
+  int _executingBar = 0;
+
+  /// Set when a script did something an incremental run cannot reproduce.
+  bool _needsFullRuns = false;
+
+  /// Failure on a bar that will not change, so retrying is pointless.
+  (Object, StackTrace)? _permanentFailure;
+
+  /// Whether [next] extends or updates the latest bar of the executed series.
+  bool canContinueWith(List<Candle> next) =>
+      !_needsFullRuns &&
+      (_undoLatestBar != null || _permanentFailure != null) &&
+      next.length > _latestBar &&
+      next.first.timestampMs == _firstTimeMs &&
+      next[_latestBar].timestampMs == _latestTimeMs;
+
+  void _executeBars() {
+    final failure = _permanentFailure;
+    if (failure != null) Error.throwWithStackTrace(failure.$1, failure.$2);
+
+    final n = candles.length;
+    var bar = 0;
+    final undo = _undoLatestBar;
+    if (undo != null) {
+      undo();
+      _undoLatestBar = null;
+      bar = _latestBar;
+      for (final track in _plots.values) {
+        _growTo(track.values, n);
+      }
+      for (final history in _varHistory.values) {
+        _growTo(history, n);
+      }
+      if (_barColors != null) _growTo(_barColors!, n);
+    }
+    _firstTimeMs = candles.first.timestampMs;
+    _latestBar = n - 1;
+    _latestTimeMs = candles[n - 1].timestampMs;
+
+    for (; bar < n; bar++) {
+      if (bar == n - 1) _undoLatestBar = _saveBefore(bar);
+      _executingBar = bar;
+      try {
+        _executeBar(bar);
+      } catch (error, stack) {
+        if (bar < n - 1) _permanentFailure = (error, stack);
+        rethrow;
+      }
+    }
+  }
+
+  static void _growTo(List<Object?> list, int length) {
+    while (list.length < length) {
+      list.add(null);
+    }
+  }
+
+  void Function() _saveBefore(int bar) {
+    final (title, overlay, isStrategy) = (_title, _overlay, _isStrategy);
+    final (capital, qty, commission) = (
+      _initialCapital,
+      _defaultQty,
+      _commissionPct,
+    );
+    final vars = Map<String, Object?>.of(_vars);
+    final restoreTa = <void Function()>[
+      for (final state in _taStates.values) state.save(),
+    ];
+    final restoreStudies = <void Function()>[
+      for (final study in _studies.values) study.save(),
+    ];
+    final initialized = _initialized.toSet();
+    final historyCount = _varHistory.length;
+    final plotCount = _plots.length;
+    final levelCount = _levels.length;
+    final bandCount = _bands.length;
+    final hasBarColors = _hasBarColors;
+    final cash = _realizedCash;
+    final position = _openPos?.clone();
+    final tradeCount = _trades.length;
+    final executionCount = _executions.length;
+    final equityCount = _equityCurve.length;
+    final execCounter = _execCounter;
+
+    return () {
+      _title = title;
+      _overlay = overlay;
+      _isStrategy = isStrategy;
+      _initialCapital = capital;
+      _defaultQty = qty;
+      _commissionPct = commission;
+      _vars
+        ..clear()
+        ..addAll(vars);
+      _initialized.retainAll(initialized);
+      _truncateMap(_taStates, restoreTa.length);
+      for (final restore in restoreTa) {
+        restore();
+      }
+      _truncateMap(_studies, restoreStudies.length);
+      for (final restore in restoreStudies) {
+        restore();
+      }
+      _truncateMap(_varHistory, historyCount);
+      for (final history in _varHistory.values) {
+        history[bar] = null;
+      }
+      _truncateMap(_plots, plotCount);
+      _plotOrder.length = plotCount;
+      for (final track in _plots.values) {
+        track.values[bar] = null;
+      }
+      _truncateMap(_levels, levelCount);
+      _truncateMap(_bands, bandCount);
+      _hasBarColors = hasBarColors;
+      _barColors?[bar] = null;
+      _realizedCash = cash;
+      _openPos = position;
+      _trades.length = tradeCount;
+      _executions.length = executionCount;
+      _equityCurve.length = equityCount;
+      _execCounter = execCounter;
+    };
+  }
+
+  void _executeBar(int bar) {
+    // Check intrabar stop/limit exits on existing position before evaluating bar signals.
+    if (_isStrategy && _openPos != null) {
+      _checkPendingExits(bar);
+    }
+
+    for (final stmt in program.statements) {
+      _execStmt(stmt, bar);
+    }
+
+    if (_isStrategy) {
+      final c = candles[bar];
+      var unrealized = 0.0;
+      final pos = _openPos;
+      if (pos != null) {
+        final delta = c.close - pos.entryPrice;
+        unrealized = pos.side == TradeSide.buy
+            ? delta * pos.quantity
+            : -delta * pos.quantity;
+      }
+      _equityCurve.add(_initialCapital + _realizedCash + unrealized);
+    }
+  }
 
   ScriptExecutionResult run() {
     final n = candles.length;
@@ -148,29 +405,7 @@ class _ScriptVm {
       );
     }
 
-    for (var bar = 0; bar < n; bar++) {
-      // Check intrabar stop/limit exits on existing position before evaluating bar signals.
-      if (_isStrategy && _openPos != null) {
-        _checkPendingExits(bar);
-      }
-
-      for (final stmt in program.statements) {
-        _execStmt(stmt, bar);
-      }
-
-      if (_isStrategy) {
-        final c = candles[bar];
-        var unrealized = 0.0;
-        final pos = _openPos;
-        if (pos != null) {
-          final delta = c.close - pos.entryPrice;
-          unrealized = pos.side == TradeSide.buy
-              ? delta * pos.quantity
-              : -delta * pos.quantity;
-        }
-        _equityCurve.add(_initialCapital + _realizedCash + unrealized);
-      }
-    }
+    _executeBars();
 
     final series = <IndicatorPlotSeries>[
       for (final id in _plotOrder)
@@ -216,13 +451,26 @@ class _ScriptVm {
   void _execStmt(ScriptStmt stmt, int bar) {
     switch (stmt) {
       case ScriptAssignStmt():
-        final val = _evalExpr(stmt.value, bar);
-        _vars[stmt.name] = val;
-        final hist = _varHistory.putIfAbsent(
-          stmt.name,
-          () => List<Object?>.filled(candles.length, null),
-        );
-        hist[bar] = val;
+        // A `var` declaration keeps its value after the first time it runs.
+        final val = stmt.isPersistent && _initialized.contains(stmt)
+            ? _vars[stmt.name]
+            : _evalExpr(stmt.value, bar);
+        if (stmt.isPersistent) _initialized.add(stmt);
+        _assign(stmt.name, val, bar);
+
+      case ScriptTupleAssignStmt(:final names, :final value):
+        final values = _evalCall(value, bar);
+        if (values is! List<double> || values.length != names.length) {
+          final count = values is List<double> ? values.length : 1;
+          _failCall(
+            value,
+            'returns ${count == 1 ? 'one value' : '$count values'}, but '
+            '[${names.join(', ')}] has ${names.length}.',
+          );
+        }
+        for (final (i, name) in names.indexed) {
+          if (name != '_') _assign(name, values[i], bar);
+        }
 
       case ScriptIfStmt():
         final cond = _toBool(_evalExpr(stmt.condition, bar));
@@ -235,6 +483,22 @@ class _ScriptVm {
         _evalExpr(stmt.expr, bar);
     }
   }
+
+  void _assign(String name, Object? value, int bar) {
+    _vars[name] = value;
+    final history = _varHistory.putIfAbsent(
+      name,
+      () => List<Object?>.filled(candles.length, null, growable: true),
+    );
+    history[bar] = value;
+  }
+
+  Never _failCall(ScriptCallExpr call, String problem) =>
+      throw ScriptCompileException(
+        '"${call.callee}" $problem',
+        line: call.line,
+        column: call.column,
+      );
 
   Object? _evalExpr(ScriptExpr expr, int bar) {
     switch (expr) {
@@ -273,6 +537,8 @@ class _ScriptVm {
       case ScriptIndexExpr():
         final offset = _toDouble(_evalExpr(expr.offset, bar)).round();
         final targetBar = bar - offset;
+        // Reading ahead means later bars can change earlier results.
+        if (targetBar > bar) _needsFullRuns = true;
         if (targetBar < 0 || targetBar >= candles.length) {
           return double.nan;
         }
@@ -285,7 +551,15 @@ class _ScriptVm {
         return _evalExpr(target, targetBar);
 
       case ScriptCallExpr():
-        return _evalCall(expr, bar);
+        final result = _evalCall(expr, bar);
+        if (result is List<double>) {
+          _failCall(
+            expr,
+            'returns ${result.length} values. Assign them to names first, '
+            'like [a, b] = ${expr.callee}(...).',
+          );
+        }
+        return result;
     }
   }
 
@@ -313,6 +587,14 @@ class _ScriptVm {
         return bar.toDouble();
       case 'time':
         return c.timestampMs.toDouble();
+      case 'ta.tr':
+        return trueRangeAt(candles, bar);
+      case 'ta.obv':
+        return _study<double>('obv', bar, obvStep);
+      case 'ta.cvd':
+        return _study<double>('cvd', bar, cvdStep);
+      case 'ta.vwap':
+        return _dailyVwap(bar);
       case 'strategy.long':
         return 'long';
       case 'strategy.short':
@@ -459,6 +741,8 @@ class _ScriptVm {
           );
         });
         final v = _toDouble(_arg(call, bar, 0, 'series'));
+        // `plot(...)[1]` writes to an earlier bar, which undo does not cover.
+        if (bar != _executingBar) _needsFullRuns = true;
         track.values[bar] = v.isFinite ? v : null;
         return plotId;
 
@@ -604,12 +888,90 @@ class _ScriptVm {
       case 'roc' || 'ta.roc':
         return _taRoc(call, bar);
       case 'tr' || 'ta.tr':
-        return _computeTrueRange(bar);
+        return trueRangeAt(candles, bar);
+      case 'dema' || 'ta.dema':
+        return _taDema(call, bar);
+      case 'tema' || 'ta.tema':
+        return _taTema(call, bar);
+      case 'hma' || 'ta.hma':
+        return _taHma(call, bar);
+      case 'macd' || 'ta.macd':
+        return _taMacd(call, bar);
+      case 'bb' || 'ta.bb':
+        return _taBollinger(call, bar);
+      case 'kc' || 'ta.kc':
+        return _taKeltner(call, bar);
+      case 'stoch' || 'ta.stoch':
+        return _taStoch(call, bar);
+      case 'cci' || 'ta.cci':
+        return _taCci(call, bar);
+      case 'mfi' || 'ta.mfi':
+        return _taMfi(call, bar);
+      case 'vwap' || 'ta.vwap':
+        return _taVwap(call, bar);
+      case 'obv' || 'ta.obv':
+        _bind(call, bar, const <(String, double?)>[]);
+        return _study<double>('obv', bar, obvStep);
+      case 'cvd' || 'ta.cvd':
+        _bind(call, bar, const <(String, double?)>[]);
+        return _study<double>('cvd', bar, cvdStep);
+      case 'supertrend' || 'ta.supertrend':
+        return _taSupertrend(call, bar);
+      case 'sar' || 'ta.sar':
+        return _taSar(call, bar);
+      case 'dmi' || 'ta.dmi':
+        final dmi = _taDmi(call, bar);
+        return <double>[dmi.plusDi, dmi.minusDi, dmi.adx];
+      case 'adx' || 'ta.adx':
+        return _taAdx(call, bar);
+      case 'donchian' || 'ta.donchian':
+        return _taDonchian(call, bar);
+      case 'ichimoku' || 'ta.ichimoku':
+        return _taIchimoku(call, bar);
+      case 'pivots' || 'ta.pivots':
+        return _taPivots(call, bar);
+      case 'autofib' || 'ta.autofib':
+        return _taAutoFib(call, bar);
+      case 'vwma' || 'ta.vwma':
+        return _taVwma(call, bar);
+      case 'wpr' || 'ta.wpr':
+        final length = _windowLength(call, bar, 14);
+        return williamsRAt(candles, bar, length) ?? double.nan;
+      case 'aroon' || 'ta.aroon':
+        final aroon = aroonAt(candles, bar, _windowLength(call, bar, 14));
+        return <double>[aroon?.up ?? double.nan, aroon?.down ?? double.nan];
+      case 'cmf' || 'ta.cmf':
+        final length = _windowLength(call, bar, 20);
+        return chaikinMoneyFlowAt(candles, bar, length) ?? double.nan;
+      case 'chop' || 'ta.chop':
+        final length = math.max(2, _windowLength(call, bar, 14));
+        return choppinessAt(candles, bar, length) ?? double.nan;
+      case 'ao' || 'ta.ao':
+        final [fast, slow] = _bind(call, bar, const <(String, double?)>[
+          ('fastlen', 5.0),
+          ('slowlen', 34.0),
+        ]);
+        return awesomeOscillatorAt(
+              candles,
+              bar,
+              _length(fast),
+              _length(slow),
+            ) ??
+            double.nan;
+      case 'trix' || 'ta.trix':
+        return _taTrix(call, bar);
+      case 'stochrsi' || 'ta.stochrsi':
+        return _taStochRsi(call, bar);
 
       case 'barcolor':
         final colorArg = _arg(call, bar, 0, 'color');
         if (colorArg is Color) {
-          _barColors ??= List<Color?>.filled(candles.length, null);
+          if (bar != _executingBar) _needsFullRuns = true;
+          _barColors ??= List<Color?>.filled(
+            candles.length,
+            null,
+            growable: true,
+          );
           _barColors![bar] = colorArg;
           _hasBarColors = true;
         }
@@ -675,8 +1037,9 @@ class _ScriptVm {
   // Technical Analysis Built-ins (Incremental per call-site)
   // -------------------------------------------------------------------------
 
-  _TaState _stateFor(ScriptCallExpr call) =>
-      _taStates.putIfAbsent(call, _TaState.new);
+  /// State of [call]. Indicators made of several averages use one [slot] each.
+  _TaState _stateFor(ScriptCallExpr call, [int slot = 0]) =>
+      _taStates.putIfAbsent((call, slot), _TaState.new);
 
   int _lenArg(ScriptCallExpr call, int bar, [int pos = 1, int fallback = 14]) {
     final v = _toDouble(_arg(call, bar, pos, 'length', fallback.toDouble()));
@@ -684,21 +1047,15 @@ class _ScriptVm {
     return v.round();
   }
 
-  double _taSma(ScriptCallExpr call, int bar) {
-    final st = _stateFor(call);
-    final val = _toDouble(_arg(call, bar, 0, 'source'));
-    final len = _lenArg(call, bar);
+  double _taSma(ScriptCallExpr call, int bar) => _smaStep(
+    _stateFor(call),
+    _toDouble(_arg(call, bar, 0, 'source')),
+    _lenArg(call, bar),
+  );
+
+  double _smaStep(_TaState st, double val, int len) {
     st.inputs.add(val);
-    if (!val.isFinite) return double.nan;
-    st.runningSum += val;
-    final i = st.inputs.length - 1;
-    if (i >= len) {
-      final drop = st.inputs[i - len];
-      if (!drop.isFinite) return double.nan;
-      st.runningSum -= drop;
-    }
     if (st.inputs.length < len) return double.nan;
-    // Check window validity cleanly if prior NaNs existed before warmup.
     var sum = 0.0;
     for (var k = st.inputs.length - len; k < st.inputs.length; k++) {
       final x = st.inputs[k];
@@ -708,10 +1065,13 @@ class _ScriptVm {
     return sum / len;
   }
 
-  double _taEma(ScriptCallExpr call, int bar) {
-    final st = _stateFor(call);
-    final val = _toDouble(_arg(call, bar, 0, 'source'));
-    final len = _lenArg(call, bar);
+  double _taEma(ScriptCallExpr call, int bar) => _emaStep(
+    _stateFor(call),
+    _toDouble(_arg(call, bar, 0, 'source')),
+    _lenArg(call, bar),
+  );
+
+  double _emaStep(_TaState st, double val, int len) {
     st.inputs.add(val);
     if (!val.isFinite) return double.nan;
     if (st.prevEma.isNaN) {
@@ -750,10 +1110,13 @@ class _ScriptVm {
     return st.prevRma;
   }
 
-  double _taWma(ScriptCallExpr call, int bar) {
-    final st = _stateFor(call);
-    final val = _toDouble(_arg(call, bar, 0, 'source'));
-    final len = _lenArg(call, bar);
+  double _taWma(ScriptCallExpr call, int bar) => _wmaStep(
+    _stateFor(call),
+    _toDouble(_arg(call, bar, 0, 'source')),
+    _lenArg(call, bar),
+  );
+
+  double _wmaStep(_TaState st, double val, int len) {
     st.inputs.add(val);
     if (st.inputs.length < len) return double.nan;
     final denom = len * (len + 1) * 0.5;
@@ -766,10 +1129,13 @@ class _ScriptVm {
     return weighted / denom;
   }
 
-  double _taRsi(ScriptCallExpr call, int bar) {
-    final st = _stateFor(call);
-    final val = _toDouble(_arg(call, bar, 0, 'source'));
-    final len = _lenArg(call, bar);
+  double _taRsi(ScriptCallExpr call, int bar) => _rsiStep(
+    _stateFor(call),
+    _toDouble(_arg(call, bar, 0, 'source')),
+    _lenArg(call, bar),
+  );
+
+  double _rsiStep(_TaState st, double val, int len) {
     st.inputs.add(val);
     final count = st.inputs.length;
     if (count <= 1 || !val.isFinite) return double.nan;
@@ -801,17 +1167,11 @@ class _ScriptVm {
     return 100.0 - (100.0 / (1.0 + rs));
   }
 
-  double _taAtr(ScriptCallExpr call, int bar) {
-    final st = _stateFor(call);
-    final len = _lenArg(call, bar, 0);
-    final c = candles[bar];
-    final prevClose = bar > 0 ? candles[bar - 1].close : c.close;
-    final tr = bar == 0
-        ? c.high - c.low
-        : math.max(
-            c.high - c.low,
-            math.max((c.high - prevClose).abs(), (c.low - prevClose).abs()),
-          );
+  double _taAtr(ScriptCallExpr call, int bar) =>
+      _atrStep(_stateFor(call), bar, _lenArg(call, bar, 0));
+
+  double _atrStep(_TaState st, int bar, int len) {
+    final tr = trueRangeAt(candles, bar);
     st.inputs.add(tr);
     if (st.prevRma.isNaN) {
       if (st.inputs.length < len) return double.nan;
@@ -826,10 +1186,13 @@ class _ScriptVm {
     return st.prevRma;
   }
 
-  double _taStdev(ScriptCallExpr call, int bar) {
-    final st = _stateFor(call);
-    final val = _toDouble(_arg(call, bar, 0, 'source'));
-    final len = _lenArg(call, bar);
+  double _taStdev(ScriptCallExpr call, int bar) => _stdevStep(
+    _stateFor(call),
+    _toDouble(_arg(call, bar, 0, 'source')),
+    _lenArg(call, bar),
+  );
+
+  double _stdevStep(_TaState st, double val, int len) {
     st.inputs.add(val);
     if (st.inputs.length < len) return double.nan;
     var sum = 0.0;
@@ -847,10 +1210,13 @@ class _ScriptVm {
     return math.sqrt(sq / len);
   }
 
-  double _taHighest(ScriptCallExpr call, int bar) {
-    final st = _stateFor(call);
-    final val = _toDouble(_arg(call, bar, 0, 'source'));
-    final len = _lenArg(call, bar);
+  double _taHighest(ScriptCallExpr call, int bar) => _highestStep(
+    _stateFor(call),
+    _toDouble(_arg(call, bar, 0, 'source')),
+    _lenArg(call, bar),
+  );
+
+  double _highestStep(_TaState st, double val, int len) {
     st.inputs.add(val);
     if (st.inputs.length < len) return double.nan;
     var best = -double.infinity;
@@ -862,10 +1228,13 @@ class _ScriptVm {
     return best;
   }
 
-  double _taLowest(ScriptCallExpr call, int bar) {
-    final st = _stateFor(call);
-    final val = _toDouble(_arg(call, bar, 0, 'source'));
-    final len = _lenArg(call, bar);
+  double _taLowest(ScriptCallExpr call, int bar) => _lowestStep(
+    _stateFor(call),
+    _toDouble(_arg(call, bar, 0, 'source')),
+    _lenArg(call, bar),
+  );
+
+  double _lowestStep(_TaState st, double val, int len) {
     st.inputs.add(val);
     if (st.inputs.length < len) return double.nan;
     var best = double.infinity;
@@ -892,16 +1261,6 @@ class _ScriptVm {
     return over ? (prevA <= prevB && a > b) : (prevA >= prevB && a < b);
   }
 
-  double _computeTrueRange(int bar) {
-    final c = candles[bar];
-    if (bar == 0) return c.high - c.low;
-    final prevClose = candles[bar - 1].close;
-    return math.max(
-      c.high - c.low,
-      math.max((c.high - prevClose).abs(), (c.low - prevClose).abs()),
-    );
-  }
-
   double _taChange(ScriptCallExpr call, int bar, {int fallbackLen = 1}) {
     final st = _stateFor(call);
     final val = _toDouble(_arg(call, bar, 0, 'source'));
@@ -926,6 +1285,394 @@ class _ScriptVm {
     }
     return ((val - prev) / prev) * 100.0;
   }
+
+  // -------------------------------------------------------------------------
+  // The chart's own indicators
+  // -------------------------------------------------------------------------
+
+  /// Evaluates the arguments of [call] in the order of [params], given as
+  /// `(name, default)` with a `null` default for required ones. Checks them
+  /// strictly: `ta.cci(20)` would otherwise be the CCI of the constant 20.
+  List<double> _bind(
+    ScriptCallExpr call,
+    int bar,
+    List<(String, double?)> params,
+  ) {
+    final values = List<double?>.filled(params.length, null);
+    var position = 0;
+    for (final arg in call.args) {
+      final index = arg.name == null
+          ? position++
+          : params.indexWhere((p) => p.$1 == arg.name);
+      if (index < 0 || index >= params.length) _failArguments(call, params);
+      values[index] = _toDouble(_evalExpr(arg.value, bar));
+    }
+    return <double>[
+      for (final (i, (_, fallback)) in params.indexed)
+        values[i] ?? fallback ?? _failArguments(call, params),
+    ];
+  }
+
+  Never _failArguments(ScriptCallExpr call, List<(String, double?)> params) {
+    final expected = <String>[
+      for (final (name, fallback) in params)
+        fallback == null ? name : '$name=$fallback'.replaceAll('.0', ''),
+    ].join(', ');
+    _failCall(call, 'expects ($expected).');
+  }
+
+  static int _length(double value) =>
+      value.isFinite && value >= 1 ? value.round() : 1;
+
+  /// Value of a candle-based indicator at [bar]. [key] is the call, or a name
+  /// for indicators without arguments. [params] may not change between bars,
+  /// because every change would mean recomputing the whole history.
+  S _study<S extends Object>(
+    Object key,
+    int bar,
+    CandleStudyStep<S> step, [
+    List<double> params = const <double>[],
+  ]) {
+    final study = _studies.putIfAbsent(
+      key,
+      () => CandleStudy<S>(params, step),
+    ) as CandleStudy<S>;
+    for (var i = 0; i < params.length; i++) {
+      if (params[i] != study.params[i]) {
+        _failCall(
+          key as ScriptCallExpr,
+          'needs arguments that are the same number on every bar.',
+        );
+      }
+    }
+    return study.at(candles, bar);
+  }
+
+  double _taDema(ScriptCallExpr call, int bar) {
+    final [source, length] = _bind(call, bar, _sourceAndLength);
+    final len = _length(length);
+    final e1 = _emaStep(_stateFor(call), source, len);
+    final e2 = _emaStep(_stateFor(call, 1), e1, len);
+    return 2.0 * e1 - e2;
+  }
+
+  double _taTema(ScriptCallExpr call, int bar) {
+    final [source, length] = _bind(call, bar, _sourceAndLength);
+    final len = _length(length);
+    final e1 = _emaStep(_stateFor(call), source, len);
+    final e2 = _emaStep(_stateFor(call, 1), e1, len);
+    final e3 = _emaStep(_stateFor(call, 2), e2, len);
+    return 3.0 * e1 - 3.0 * e2 + e3;
+  }
+
+  double _taHma(ScriptCallExpr call, int bar) {
+    final [source, length] = _bind(call, bar, _sourceAndLength);
+    final len = _length(length);
+    final half = _wmaStep(_stateFor(call), source, math.max(1, len ~/ 2));
+    final full = _wmaStep(_stateFor(call, 1), source, len);
+    return _wmaStep(
+      _stateFor(call, 2),
+      2.0 * half - full,
+      math.sqrt(len).round(),
+    );
+  }
+
+  List<double> _taMacd(ScriptCallExpr call, int bar) {
+    final [source, fast, slow, signal] = _bind(
+      call,
+      bar,
+      const <(String, double?)>[
+        ('source', null),
+        ('fastlen', null),
+        ('slowlen', null),
+        ('siglen', null),
+      ],
+    );
+    final macd =
+        _emaStep(_stateFor(call), source, _length(fast)) -
+        _emaStep(_stateFor(call, 1), source, _length(slow));
+    final line = _emaStep(_stateFor(call, 2), macd, _length(signal));
+    return <double>[macd, line, macd - line];
+  }
+
+  List<double> _taBollinger(ScriptCallExpr call, int bar) {
+    final [source, length, mult] = _bind(call, bar, const <(String, double?)>[
+      ('source', null),
+      ('length', null),
+      ('mult', 2.0),
+    ]);
+    final len = _length(length);
+    final middle = _smaStep(_stateFor(call), source, len);
+    final width = mult * _stdevStep(_stateFor(call, 1), source, len);
+    return <double>[middle, middle + width, middle - width];
+  }
+
+  List<double> _taKeltner(ScriptCallExpr call, int bar) {
+    final [source, length, mult] = _bind(call, bar, const <(String, double?)>[
+      ('source', null),
+      ('length', null),
+      ('mult', 1.5),
+    ]);
+    final len = _length(length);
+    final middle = _emaStep(_stateFor(call), source, len);
+    final width = mult * _atrStep(_stateFor(call, 1), bar, len);
+    return <double>[middle, middle + width, middle - width];
+  }
+
+  double _taStoch(ScriptCallExpr call, int bar) {
+    final [source, high, low, length] = _bind(
+      call,
+      bar,
+      const <(String, double?)>[
+        ('source', null),
+        ('high', null),
+        ('low', null),
+        ('length', null),
+      ],
+    );
+    final len = _length(length);
+    final top = _highestStep(_stateFor(call), high, len);
+    final bottom = _lowestStep(_stateFor(call, 1), low, len);
+    final range = top - bottom;
+    return range <= 1e-12 ? 50.0 : (source - bottom) / range * 100.0;
+  }
+
+  double _taCci(ScriptCallExpr call, int bar) {
+    final [source, length] = _bind(call, bar, _sourceAndLength);
+    final len = _length(length);
+    final st = _stateFor(call);
+    final mean = _smaStep(st, source, len);
+    if (mean.isNaN) return double.nan;
+    var deviation = 0.0;
+    for (var k = st.inputs.length - len; k < st.inputs.length; k++) {
+      deviation += (st.inputs[k] - mean).abs();
+    }
+    deviation /= len;
+    return deviation <= 1e-12 ? 0.0 : (source - mean) / (0.015 * deviation);
+  }
+
+  double _taMfi(ScriptCallExpr call, int bar) {
+    final [source, length] = _bind(call, bar, _sourceAndLength);
+    final len = _length(length);
+    // Money flow of each bar, signed by the direction of the source.
+    final st = _stateFor(call);
+    final last = st.inputs.isEmpty ? double.nan : st.inputs.last;
+    st.inputs.add(source);
+    final flows = st.prevLeft
+      ..add(
+        last.isNaN
+            ? double.nan
+            : source.compareTo(last).sign * source * weightOf(candles[bar]),
+      );
+    if (flows.length <= len) return double.nan;
+    var positive = 0.0;
+    var negative = 0.0;
+    for (var k = flows.length - len; k < flows.length; k++) {
+      final flow = flows[k];
+      if (!flow.isFinite) return double.nan;
+      flow > 0 ? positive += flow : negative -= flow;
+    }
+    return negative <= 1e-12
+        ? 100.0
+        : 100.0 - 100.0 / (1.0 + positive / negative);
+  }
+
+  double _dailyVwap(int bar) {
+    final state = _study('vwap', bar, vwapStep);
+    return state.priceSum / state.weight;
+  }
+
+  double _taVwap(ScriptCallExpr call, int bar) {
+    if (call.args.isEmpty) return _dailyVwap(bar);
+    final [source] = _bind(call, bar, const <(String, double?)>[
+      ('source', null),
+    ]);
+    final st = _stateFor(call);
+    final day = dayOf(candles[bar]);
+    if (st.day != day) {
+      st
+        ..day = day
+        ..priceSum = 0.0
+        ..weight = 0.0;
+    }
+    if (source.isFinite) {
+      final weight = weightOf(candles[bar]);
+      st
+        ..priceSum += source * weight
+        ..weight += weight;
+    }
+    return st.weight > 0 ? st.priceSum / st.weight : double.nan;
+  }
+
+  List<double> _taSupertrend(ScriptCallExpr call, int bar) {
+    final params = _bind(call, bar, const <(String, double?)>[
+      ('factor', 3.0),
+      ('atrPeriod', 10.0),
+    ]);
+    final step = supertrendStep(params[0], _length(params[1]));
+    final state = _study(call, bar, step, params);
+    if (state.atr.isNaN) return const <double>[double.nan, double.nan];
+    return state.isUp
+        ? <double>[state.lower, -1.0]
+        : <double>[state.upper, 1.0];
+  }
+
+  double _taSar(ScriptCallExpr call, int bar) {
+    final params = _bind(call, bar, const <(String, double?)>[
+      ('start', 0.02),
+      ('inc', 0.02),
+      ('max', 0.2),
+    ]);
+    final step = sarStep(params[0], params[1], params[2]);
+    return _study(call, bar, step, params).sar;
+  }
+
+  DmiState _taDmi(ScriptCallExpr call, int bar) {
+    final params = _bind(call, bar, const <(String, double?)>[
+      ('diLength', 14.0),
+      ('adxSmoothing', 14.0),
+    ]);
+    final step = dmiStep(_length(params[0]), _length(params[1]));
+    return _study(call, bar, step, params);
+  }
+
+  double _taAdx(ScriptCallExpr call, int bar) {
+    final params = _bind(call, bar, const <(String, double?)>[
+      ('length', 14.0),
+    ]);
+    final len = _length(params[0]);
+    return _study(call, bar, dmiStep(len, len), params).adx;
+  }
+
+  /// Middle, high and low of the last [length] candles.
+  List<double> _candleChannel(int bar, double length) {
+    final range = candleRange(candles, bar, _length(length));
+    return range == null
+        ? const <double>[double.nan, double.nan, double.nan]
+        : <double>[(range.high + range.low) * 0.5, range.high, range.low];
+  }
+
+  List<double> _taDonchian(ScriptCallExpr call, int bar) {
+    final [length] = _bind(call, bar, const <(String, double?)>[
+      ('length', 20.0),
+    ]);
+    return _candleChannel(bar, length);
+  }
+
+  List<double> _taIchimoku(ScriptCallExpr call, int bar) {
+    final [conversion, base, spanB] = _bind(
+      call,
+      bar,
+      const <(String, double?)>[
+        ('conversion', 9.0),
+        ('base', 26.0),
+        ('spanB', 52.0),
+      ],
+    );
+    final tenkan = _candleChannel(bar, conversion).first;
+    final kijun = _candleChannel(bar, base).first;
+    return <double>[
+      tenkan,
+      kijun,
+      (tenkan + kijun) * 0.5,
+      _candleChannel(bar, spanB).first,
+    ];
+  }
+
+  /// Pivot, R1, S1, R2 and S2 from the day before.
+  List<double> _taPivots(ScriptCallExpr call, int bar) {
+    _bind(call, bar, const <(String, double?)>[]);
+    final day = _study('pivots', bar, pivotStep).last;
+    if (day == null) return List<double>.filled(5, double.nan);
+    final pivot = (day.high + day.low + day.close) / 3.0;
+    final range = day.high - day.low;
+    return <double>[
+      pivot,
+      2.0 * pivot - day.low,
+      2.0 * pivot - day.high,
+      pivot + range,
+      pivot - range,
+    ];
+  }
+
+  /// Retracement levels 0, 0.382, 0.5, 0.618 and 1 of the last bars' range.
+  List<double> _taAutoFib(ScriptCallExpr call, int bar) {
+    final [lookback] = _bind(call, bar, const <(String, double?)>[
+      ('lookback', 50.0),
+    ]);
+    final range = candleRange(
+      candles,
+      bar,
+      _length(lookback),
+      allowPartial: true,
+    )!;
+    final (from, to) = range.highIsLater
+        ? (range.low, range.high)
+        : (range.high, range.low);
+    return <double>[
+      for (final ratio in const <double>[0.0, 0.382, 0.5, 0.618, 1.0])
+        to + (from - to) * ratio,
+    ];
+  }
+
+  /// The only argument of an indicator that reads the last few candles.
+  int _windowLength(ScriptCallExpr call, int bar, double fallback) => _length(
+    _bind(call, bar, <(String, double?)>[('length', fallback)]).single,
+  );
+
+  double _taVwma(ScriptCallExpr call, int bar) {
+    final [source, length] = _bind(call, bar, _sourceAndLength);
+    final len = _length(length);
+    final st = _stateFor(call);
+    final volumes = st.prevLeft..add(candles[bar].volume);
+    final mean = _smaStep(st, source, len);
+    if (mean.isNaN) return double.nan;
+    var weighted = 0.0;
+    var volume = 0.0;
+    for (var k = volumes.length - len; k < volumes.length; k++) {
+      weighted += st.inputs[k] * volumes[k];
+      volume += volumes[k];
+    }
+    return volume > 0 ? weighted / volume : mean;
+  }
+
+  double _taTrix(ScriptCallExpr call, int bar) {
+    final [source, length] = _bind(call, bar, _sourceAndLength);
+    final len = _length(length);
+    final e1 = _emaStep(_stateFor(call), source, len);
+    final e2 = _emaStep(_stateFor(call, 1), e1, len);
+    final last = _stateFor(call, 2).prevEma;
+    final e3 = _emaStep(_stateFor(call, 2), e2, len);
+    return last.abs() < 1e-12 ? 0.0 : (e3 - last) / last.abs() * 10000.0;
+  }
+
+  /// %K and %D of the RSI's place in its own recent range.
+  List<double> _taStochRsi(ScriptCallExpr call, int bar) {
+    final [source, rsiLength, stochLength, smoothK, smoothD] = _bind(
+      call,
+      bar,
+      const <(String, double?)>[
+        ('source', null),
+        ('rsiLength', 14.0),
+        ('stochLength', 14.0),
+        ('smoothK', 3.0),
+        ('smoothD', 3.0),
+      ],
+    );
+    final rsi = _rsiStep(_stateFor(call), source, _length(rsiLength));
+    final len = _length(stochLength);
+    final top = _highestStep(_stateFor(call, 1), rsi, len);
+    final bottom = _lowestStep(_stateFor(call, 2), rsi, len);
+    final range = top - bottom;
+    final raw = range <= 1e-12 ? 50.0 : (rsi - bottom) / range * 100.0;
+    final k = _smaStep(_stateFor(call, 3), raw, _length(smoothK));
+    return <double>[k, _smaStep(_stateFor(call, 4), k, _length(smoothD))];
+  }
+
+  static const List<(String, double?)> _sourceAndLength = <(String, double?)>[
+    ('source', null),
+    ('length', null),
+  ];
 
   // -------------------------------------------------------------------------
   // Strategy Simulator & Report Builder

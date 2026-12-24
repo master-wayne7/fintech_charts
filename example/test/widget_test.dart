@@ -182,6 +182,19 @@ void main() {
       await tester.tap(find.byKey(const ValueKey<String>('layout_4')));
       await tester.pump();
 
+      // Panes pan independently until Link time is switched on.
+      FintechMultiChartGrid grid() => tester.widget<FintechMultiChartGrid>(
+        find.byType(FintechMultiChartGrid),
+      );
+      expect(grid().syncViewport, isFalse);
+      await tester.tap(find.byKey(const ValueKey<String>('layout_menu_btn')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey<String>('layout_link_time')));
+      await tester.pump();
+      expect(grid().syncViewport, isTrue);
+      await tester.tap(find.byKey(const ValueKey<String>('layout_menu_btn')));
+      await tester.pump();
+
       // Inject faulty data via Lab Menu
       await tester.tap(find.byKey(const ValueKey<String>('lab_menu_btn')));
       await tester.pump();
@@ -469,4 +482,24 @@ void main() {
     expect(ltpAfter5m, equals(ltpSimulated));
     expect(tester.takeException(), isNull);
   });
+
+  for (final width in <double>[760, 800, 1000]) {
+    testWidgets('split layouts fit a ${width.toInt()}px wide window', (
+      WidgetTester tester,
+    ) async {
+      tester.view.physicalSize = Size(width, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(const FintechChartsDemoApp());
+      await tester.pump();
+      // Any overflow fails the test.
+      for (final layout in <String>['layout_2', 'layout_4']) {
+        await tester.tap(find.byKey(const ValueKey<String>('layout_menu_btn')));
+        await tester.pump();
+        await tester.tap(find.byKey(ValueKey<String>(layout)));
+        await tester.pump();
+      }
+      expect(find.byType(FintechCandleChart), findsNWidgets(4));
+    });
+  }
 }

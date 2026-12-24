@@ -4,19 +4,24 @@ import 'dart:ui';
 import '../drawing/math/drawing_math.dart';
 import '../models/candle.dart';
 import 'indicator_models.dart';
+import 'study_catalog.dart';
+import 'window_indicators.dart';
 
 /// Pure $O(N)$ technical indicator computation engine.
 abstract final class IndicatorCalculator {
   /// Computes [IndicatorOutput] for [config] over [candles].
   ///
   /// When [incrementalCache] is provided, tail scalar states are stored keyed by
-  /// `config.id` so subsequent [updateLastTick] calls update all 25 indicators
+  /// `config.id` so subsequent [updateLastTick] calls update every indicator
   /// in $O(1)$ / $O(P)$ time.
   static IndicatorOutput compute({
     required IndicatorInstanceConfig config,
     required List<Candle> candles,
     Map<String, Object?>? incrementalCache,
   }) {
+    if (studyCatalog[config.type] case final spec?) {
+      return _computeStudy(config, spec, candles, incrementalCache);
+    }
     final closes = candles.map((c) => c.close).toList(growable: false);
     final placement = config.type.defaultPlacement;
 
@@ -308,7 +313,88 @@ abstract final class IndicatorCalculator {
             IndicatorHorizontalLevel(value: 0.0, color: Color(0x6694A3B8)),
           ],
         );
+
+      case IndicatorType.vwma:
+      case IndicatorType.williamsR:
+      case IndicatorType.aroon:
+      case IndicatorType.chaikinMoneyFlow:
+      case IndicatorType.awesomeOscillator:
+      case IndicatorType.rateOfChange:
+      case IndicatorType.standardDeviation:
+      case IndicatorType.choppiness:
+        return _computeWindowed(config, candles);
+
+      case IndicatorType.trix:
+        return _computeTrix(config, closes, incrementalCache: incrementalCache);
+
+      case IndicatorType.stochasticRsi:
+        return _computeStochasticRsi(
+          config,
+          closes,
+          incrementalCache: incrementalCache,
+        );
+
+      default:
+        throw UnimplementedError('${config.type} has no definition');
     }
+  }
+
+  static IndicatorOutput _computeStudy(
+    IndicatorInstanceConfig config,
+    StudySpec spec,
+    List<Candle> candles,
+    Map<String, Object?>? incrementalCache,
+  ) {
+    final run = StudyRun(spec, config.params)..compute(candles, 0);
+    incrementalCache?[config.id] = run;
+    String shown(num value) => value == value.roundToDouble()
+        ? value.toStringAsFixed(0)
+        : value.toString();
+    final params = <String>[
+      for (final MapEntry(:key, :value) in spec.params.entries)
+        shown(config.params[key] ?? value),
+    ];
+    return IndicatorOutput(
+      instanceId: config.id,
+      type: config.type,
+      title: params.isEmpty
+          ? config.type.shortName
+          : '${config.type.shortName} (${params.join(', ')})',
+      placement: config.type.defaultPlacement,
+      series: <IndicatorPlotSeries>[
+        for (final (i, plot) in spec.plots.indexed)
+          IndicatorPlotSeries(
+            id: plot.id,
+            label: plot.label,
+            values: <double?>[
+              for (var bar = 0; bar < candles.length; bar++)
+                run.valueAt(i, bar),
+            ],
+            color: config.colorAt(i, plot.color),
+            negativeColor: plot.negativeColor,
+            style: plot.style,
+          ),
+      ],
+      bands: <IndicatorCloudBand>[
+        if (spec.band case (final upper, final lower))
+          IndicatorCloudBand(
+            upperSeriesIndex: upper,
+            lowerSeriesIndex: lower,
+            fillColor: config
+                .colorAt(upper, spec.plots[upper].color)
+                .withValues(alpha: 0.08),
+          ),
+      ],
+      levels: <IndicatorHorizontalLevel>[
+        for (final level in spec.levels)
+          IndicatorHorizontalLevel(
+            value: level,
+            color: const Color(0x6694A3B8),
+          ),
+      ],
+      yMinHint: spec.min,
+      yMaxHint: spec.max,
+    );
   }
 
   /// Incrementally updates only the rightmost tail entry (`candles.last`) in
@@ -402,6 +488,28 @@ abstract final class IndicatorCalculator {
       candles: candles,
       incrementalCache: incrementalCache,
     );
+
+    if (studyCatalog[config.type] case final spec?) {
+      final run = incrementalCache?[config.id];
+      if (run is! StudyRun ||
+          !identical(run.spec, spec) ||
+          !identical(run.params, config.params) ||
+          run.length != expectedPrevLen) {
+        return fallbackFull();
+      }
+      run.compute(candles, lastIdx);
+      return wrapMutated(<List<double?>>[
+        for (final (i, s) in previous.series.indexed)
+          () {
+            final list = ensureLen(s.values);
+            final from = math.max(0, lastIdx - spec.rewrites);
+            for (var bar = from; bar <= lastIdx; bar++) {
+              list[bar] = run.valueAt(i, bar);
+            }
+            return list;
+          }(),
+      ]);
+    }
 
     switch (config.type) {
       case IndicatorType.sma:
@@ -981,7 +1089,413 @@ abstract final class IndicatorCalculator {
             : 0.0;
         list[lastIdx] = prevCum + c.volume * ratio;
         return wrapMutated(<List<double?>>[list]);
+
+      case IndicatorType.vwma:
+      case IndicatorType.williamsR:
+      case IndicatorType.aroon:
+      case IndicatorType.chaikinMoneyFlow:
+      case IndicatorType.awesomeOscillator:
+      case IndicatorType.rateOfChange:
+      case IndicatorType.standardDeviation:
+      case IndicatorType.choppiness:
+        final values = _windowOf(config)(candles, lastIdx);
+        return wrapMutated(<List<double?>>[
+          for (final (i, s) in previous.series.indexed)
+            ensureLen(s.values)..[lastIdx] = values[i],
+        ]);
+
+      case IndicatorType.trix:
+        final (:period, :signal) = _trixParams(config);
+        final rawState = incrementalCache?[config.id];
+        if (rawState is! _TrixTailState ||
+            rawState.params != (period: period, signal: signal) ||
+            rawState.length != expectedPrevLen) {
+          return fallbackFull();
+        }
+        final prev2 = isAppend ? rawState.last : rawState.prev2;
+        final k = 2.0 / (period + 1.0);
+        final kSig = 2.0 / (signal + 1.0);
+        final e1 = c.close * k + prev2.e1 * (1.0 - k);
+        final e2 = e1 * k + prev2.e2 * (1.0 - k);
+        final e3 = e2 * k + prev2.e3 * (1.0 - k);
+        final value = _trixValue(e3, prev2.e3);
+        final sigVal = value * kSig + prev2.signal * (1.0 - kSig);
+        final trixList = ensureLen(previous.series[0].values);
+        final sigList = ensureLen(previous.series[1].values);
+        trixList[lastIdx] = value;
+        sigList[lastIdx] = sigVal;
+        incrementalCache![config.id] = _TrixTailState(
+          params: rawState.params,
+          length: n,
+          prev2: prev2,
+          last: (e1: e1, e2: e2, e3: e3, signal: sigVal),
+        );
+        return wrapMutated(<List<double?>>[trixList, sigList]);
+
+      case IndicatorType.stochasticRsi:
+        final params = _stochRsiParams(config);
+        final rawState = incrementalCache?[config.id];
+        if (rawState is! _StochRsiTailState ||
+            rawState.params != params ||
+            rawState.rsi.length != expectedPrevLen) {
+          return fallbackFull();
+        }
+        final p = params.period;
+        final prev2 = isAppend ? rawState.last : rawState.prev2;
+        final diff = c.close - candles[lastIdx - 1].close;
+        final avgGain = (prev2.avgGain * (p - 1) + math.max(0.0, diff)) / p;
+        final avgLoss = (prev2.avgLoss * (p - 1) + math.max(0.0, -diff)) / p;
+        final rsiVal = avgLoss <= 1e-12
+            ? 100.0
+            : 100.0 - (100.0 / (1.0 + avgGain / avgLoss));
+        final rsiList = rawState.rsi;
+        if (isAppend) {
+          rsiList.add(rsiVal);
+        } else {
+          rsiList[lastIdx] = rsiVal;
+        }
+        final kList = ensureLen(previous.series[0].values);
+        final dList = ensureLen(previous.series[1].values);
+        kList[lastIdx] = _stochRsiK(rsiList, lastIdx, params);
+        dList[lastIdx] = _averageOfLast(kList, lastIdx, params.smoothD);
+        incrementalCache![config.id] = _StochRsiTailState(
+          params: params,
+          rsi: rsiList,
+          prev2: prev2,
+          last: (avgGain: avgGain, avgLoss: avgLoss),
+        );
+        return wrapMutated(<List<double?>>[kList, dList]);
+
+      default:
+        throw UnimplementedError('${config.type} has no definition');
     }
+  }
+
+  /// Values of a window indicator at one bar, in the order of its series.
+  static List<double?> Function(List<Candle> candles, int bar) _windowOf(
+    IndicatorInstanceConfig config,
+  ) {
+    final p = _windowPeriod(config);
+    return switch (config.type) {
+      IndicatorType.vwma => (c, bar) => <double?>[vwmaAt(c, bar, p)],
+      IndicatorType.williamsR => (c, bar) => <double?>[williamsRAt(c, bar, p)],
+      IndicatorType.aroon => (c, bar) {
+        final aroon = aroonAt(c, bar, p);
+        return <double?>[aroon?.up, aroon?.down];
+      },
+      IndicatorType.chaikinMoneyFlow => (c, bar) => <double?>[
+        chaikinMoneyFlowAt(c, bar, p),
+      ],
+      IndicatorType.awesomeOscillator => (c, bar) => <double?>[
+        awesomeOscillatorAt(c, bar, p, _awesomeSlow(config)),
+      ],
+      IndicatorType.rateOfChange => (c, bar) => <double?>[
+        rateOfChangeAt(c, bar, p),
+      ],
+      IndicatorType.standardDeviation => (c, bar) => <double?>[
+        standardDeviationAt(c, bar, p),
+      ],
+      IndicatorType.choppiness => (c, bar) => <double?>[
+        choppinessAt(c, bar, p),
+      ],
+      _ => throw ArgumentError.value(config.type, 'type', 'has no window'),
+    };
+  }
+
+  static int _windowPeriod(IndicatorInstanceConfig config) =>
+      switch (config.type) {
+        IndicatorType.awesomeOscillator => math.max(
+          1,
+          config.intParam('fast', 5),
+        ),
+        IndicatorType.rateOfChange => math.max(1, config.intParam('period', 9)),
+        // The logarithm of a single bar's length is zero.
+        IndicatorType.choppiness => math.max(2, config.intParam('period', 14)),
+        IndicatorType.williamsR ||
+        IndicatorType.aroon => math.max(1, config.intParam('period', 14)),
+        _ => math.max(1, config.intParam('period', 20)),
+      };
+
+  static int _awesomeSlow(IndicatorInstanceConfig config) =>
+      math.max(1, config.intParam('slow', 34));
+
+  static IndicatorOutput _computeWindowed(
+    IndicatorInstanceConfig config,
+    List<Candle> candles,
+  ) {
+    final p = _windowPeriod(config);
+    final valuesAt = _windowOf(config);
+    final rows = <List<double?>>[
+      for (var bar = 0; bar < candles.length; bar++) valuesAt(candles, bar),
+    ];
+
+    IndicatorPlotSeries line(
+      String id,
+      String label,
+      Color color, {
+      int index = 0,
+    }) => IndicatorPlotSeries(
+      id: id,
+      label: label,
+      values: <double?>[for (final row in rows) row[index]],
+      color: config.colorAt(index, color),
+    );
+
+    IndicatorOutput output(
+      String title,
+      List<IndicatorPlotSeries> series, {
+      List<IndicatorHorizontalLevel> levels =
+          const <IndicatorHorizontalLevel>[],
+      double? min,
+      double? max,
+    }) => IndicatorOutput(
+      instanceId: config.id,
+      type: config.type,
+      title: title,
+      placement: config.type.defaultPlacement,
+      series: series,
+      levels: levels,
+      yMinHint: min,
+      yMaxHint: max,
+    );
+
+    const blue = Color(0xFF38BDF8);
+    const teal = Color(0xFF14B8A6);
+    const green = Color(0xFF16A34A);
+    const red = Color(0xFFEF4444);
+    const zero = <IndicatorHorizontalLevel>[
+      IndicatorHorizontalLevel(value: 0.0, color: Color(0x6694A3B8)),
+    ];
+
+    return switch (config.type) {
+      IndicatorType.vwma => output('VWMA ($p)', <IndicatorPlotSeries>[
+        line('vwma', 'VWMA', const Color(0xFFA855F7)),
+      ]),
+      IndicatorType.williamsR => output(
+        '%R ($p)',
+        <IndicatorPlotSeries>[line('percentR', '%R', blue)],
+        levels: const <IndicatorHorizontalLevel>[
+          IndicatorHorizontalLevel(value: -20.0, color: Color(0x88EF4444)),
+          IndicatorHorizontalLevel(value: -80.0, color: Color(0x8816A34A)),
+        ],
+        min: -100.0,
+        max: 0.0,
+      ),
+      IndicatorType.aroon => output(
+        'Aroon ($p)',
+        <IndicatorPlotSeries>[
+          line('up', 'Up', green),
+          line('down', 'Down', red, index: 1),
+        ],
+        min: 0.0,
+        max: 100.0,
+      ),
+      IndicatorType.chaikinMoneyFlow => output(
+        'CMF ($p)',
+        <IndicatorPlotSeries>[line('cmf', 'CMF', teal)],
+        levels: zero,
+      ),
+      IndicatorType.awesomeOscillator => output(
+        'AO ($p, ${_awesomeSlow(config)})',
+        <IndicatorPlotSeries>[
+          IndicatorPlotSeries(
+            id: 'ao',
+            label: 'AO',
+            values: <double?>[for (final row in rows) row[0]],
+            color: config.colorAt(0, green),
+            negativeColor: config.colorAt(1, red),
+            style: IndicatorPlotStyle.histogram,
+          ),
+        ],
+        levels: zero,
+      ),
+      IndicatorType.rateOfChange => output('ROC ($p)', <IndicatorPlotSeries>[
+        line('roc', 'ROC', blue),
+      ], levels: zero),
+      IndicatorType.standardDeviation => output(
+        'StDev ($p)',
+        <IndicatorPlotSeries>[line('stdev', 'StDev', teal)],
+      ),
+      IndicatorType.choppiness => output(
+        'CHOP ($p)',
+        <IndicatorPlotSeries>[line('chop', 'CHOP', blue)],
+        levels: const <IndicatorHorizontalLevel>[
+          IndicatorHorizontalLevel(value: 61.8, color: Color(0x6694A3B8)),
+          IndicatorHorizontalLevel(value: 38.2, color: Color(0x6694A3B8)),
+        ],
+        min: 0.0,
+        max: 100.0,
+      ),
+      _ => throw ArgumentError.value(config.type, 'type', 'has no window'),
+    };
+  }
+
+  static ({int period, int signal}) _trixParams(
+    IndicatorInstanceConfig config,
+  ) => (
+    period: math.max(1, config.intParam('period', 18)),
+    signal: math.max(1, config.intParam('signal', 9)),
+  );
+
+  /// Change of the triple average in hundredths of a percent.
+  static double _trixValue(double average, double previous) =>
+      previous.abs() < 1e-12
+      ? 0.0
+      : (average - previous) / previous.abs() * 10000.0;
+
+  static IndicatorOutput _computeTrix(
+    IndicatorInstanceConfig config,
+    List<double> closes, {
+    Map<String, Object?>? incrementalCache,
+  }) {
+    final params = _trixParams(config);
+    final (:period, :signal) = params;
+    final n = closes.length;
+    final e1 = ema(closes, period);
+    final e2 = _emaNullable(e1, period);
+    final e3 = _emaNullable(e2, period);
+    final values = List<double?>.generate(n, (i) {
+      if (i == 0 || e3[i - 1] == null) return null;
+      return _trixValue(e3[i]!, e3[i - 1]!);
+    });
+    final signals = _emaNullable(values, signal);
+    if (incrementalCache != null && n >= 2 && signals[n - 2] != null) {
+      _TrixTail at(int i) =>
+          (e1: e1[i]!, e2: e2[i]!, e3: e3[i]!, signal: signals[i]!);
+      incrementalCache[config.id] = _TrixTailState(
+        params: params,
+        length: n,
+        prev2: at(n - 2),
+        last: at(n - 1),
+      );
+    }
+    return IndicatorOutput(
+      instanceId: config.id,
+      type: config.type,
+      title: 'TRIX ($period, $signal)',
+      placement: config.type.defaultPlacement,
+      series: <IndicatorPlotSeries>[
+        IndicatorPlotSeries(
+          id: 'trix',
+          label: 'TRIX',
+          values: values,
+          color: config.colorAt(0, const Color(0xFF38BDF8)),
+        ),
+        IndicatorPlotSeries(
+          id: 'signal',
+          label: 'Signal',
+          values: signals,
+          color: config.colorAt(1, const Color(0xFFF59E0B)),
+        ),
+      ],
+      levels: const <IndicatorHorizontalLevel>[
+        IndicatorHorizontalLevel(value: 0.0, color: Color(0x6694A3B8)),
+      ],
+    );
+  }
+
+  static _StochRsiParams _stochRsiParams(IndicatorInstanceConfig config) => (
+    period: math.max(1, config.intParam('period', 14)),
+    stochPeriod: math.max(1, config.intParam('stochPeriod', 14)),
+    smoothK: math.max(1, config.intParam('smoothK', 3)),
+    smoothD: math.max(1, config.intParam('smoothD', 3)),
+  );
+
+  static double? _averageOfLast(List<double?> values, int bar, int length) {
+    if (bar + 1 < length) return null;
+    var sum = 0.0;
+    for (var i = bar + 1 - length; i <= bar; i++) {
+      final v = values[i];
+      if (v == null) return null;
+      sum += v;
+    }
+    return sum / length;
+  }
+
+  /// %K at [bar]: where the RSI is in its recent range, then smoothed.
+  static double? _stochRsiK(
+    List<double?> rsi,
+    int bar,
+    _StochRsiParams params,
+  ) {
+    final (:period, :stochPeriod, :smoothK, smoothD: _) = params;
+    // The first RSI value is at index `period`.
+    if (bar < period + stochPeriod + smoothK - 2) return null;
+    var sum = 0.0;
+    for (var i = bar + 1 - smoothK; i <= bar; i++) {
+      var high = -double.infinity;
+      var low = double.infinity;
+      for (var j = i + 1 - stochPeriod; j <= i; j++) {
+        high = math.max(high, rsi[j]!);
+        low = math.min(low, rsi[j]!);
+      }
+      final span = high - low;
+      sum += span <= 1e-12 ? 50.0 : (rsi[i]! - low) / span * 100.0;
+    }
+    return sum / smoothK;
+  }
+
+  static IndicatorOutput _computeStochasticRsi(
+    IndicatorInstanceConfig config,
+    List<double> closes, {
+    Map<String, Object?>? incrementalCache,
+  }) {
+    final params = _stochRsiParams(config);
+    final n = closes.length;
+    final rsiCache = <String, Object?>{};
+    final rsi = _computeRsiOutput(
+      config,
+      closes,
+      params.period,
+      incrementalCache: rsiCache,
+    ).series.single.values;
+    final kValues = List<double?>.generate(
+      n,
+      (i) => _stochRsiK(rsi, i, params),
+    );
+    final dValues = List<double?>.generate(
+      n,
+      (i) => _averageOfLast(kValues, i, params.smoothD),
+    );
+    if (incrementalCache != null) {
+      final tail = rsiCache[config.id];
+      if (tail is _RsiTailState) {
+        incrementalCache[config.id] = _StochRsiTailState(
+          params: params,
+          rsi: rsi,
+          prev2: tail.prev2,
+          last: tail.last,
+        );
+      }
+    }
+    return IndicatorOutput(
+      instanceId: config.id,
+      type: config.type,
+      title:
+          'StochRSI (${params.period}, ${params.stochPeriod}, '
+          '${params.smoothK}, ${params.smoothD})',
+      placement: config.type.defaultPlacement,
+      series: <IndicatorPlotSeries>[
+        IndicatorPlotSeries(
+          id: 'k',
+          label: '%K',
+          values: kValues,
+          color: config.colorAt(0, const Color(0xFF38BDF8)),
+        ),
+        IndicatorPlotSeries(
+          id: 'd',
+          label: '%D',
+          values: dValues,
+          color: config.colorAt(1, const Color(0xFFF59E0B)),
+        ),
+      ],
+      levels: const <IndicatorHorizontalLevel>[
+        IndicatorHorizontalLevel(value: 80.0, color: Color(0x88EF4444)),
+        IndicatorHorizontalLevel(value: 20.0, color: Color(0x8816A34A)),
+      ],
+      yMinHint: 0.0,
+      yMaxHint: 100.0,
+    );
   }
 
   static double _trueRangeAt(List<Candle> candles, int i) {
@@ -1823,31 +2337,27 @@ abstract final class IndicatorCalculator {
   ) {
     if (candles.isEmpty) return _emptyOutput(config, 'Pivots');
 
-    // Compute classical pivots + CPR from previous session (or full range
-    // fallback if single session).
-    var prevHigh = candles.first.high;
-    var prevLow = candles.first.low;
-    var prevClose = candles.first.close;
-
-    final lastDate = candles.last.dateTime;
-    final lastDay = lastDate.year * 10000 + lastDate.month * 100 + lastDate.day;
-    var foundPrev = false;
-    var pHi = -double.infinity;
-    var pLo = double.infinity;
-
-    for (final c in candles) {
-      final dt = c.dateTime;
-      final dk = dt.year * 10000 + dt.month * 100 + dt.day;
-      if (dk < lastDay) {
-        foundPrev = true;
-        if (c.high > pHi) pHi = c.high;
-        if (c.low < pLo) pLo = c.low;
-        prevClose = c.close;
-      }
+    // Classical pivots from the previous day that has bars, or from the first
+    // bar if there is only one day.
+    int dayOf(Candle c) {
+      final d = c.dateTime;
+      return d.year * 10000 + d.month * 100 + d.day;
     }
-    if (foundPrev) {
-      prevHigh = pHi;
-      prevLow = pLo;
+
+    final today = dayOf(candles.last);
+    var i = candles.length - 1;
+    while (i > 0 && dayOf(candles[i]) == today) {
+      i--;
+    }
+    final prevClose = candles[i].close;
+    var prevHigh = candles[i].high;
+    var prevLow = candles[i].low;
+    final previousDay = dayOf(candles[i]);
+    if (previousDay != today) {
+      for (i--; i >= 0 && dayOf(candles[i]) == previousDay; i--) {
+        prevHigh = math.max(prevHigh, candles[i].high);
+        prevLow = math.min(prevLow, candles[i].low);
+      }
     }
 
     final pp = (prevHigh + prevLow + prevClose) / 3.0;
@@ -2401,6 +2911,43 @@ class _RsiTailState {
   });
   final int period;
   final int length;
+  final ({double avgGain, double avgLoss}) prev2;
+  final ({double avgGain, double avgLoss}) last;
+}
+
+typedef _TrixTail = ({double e1, double e2, double e3, double signal});
+
+class _TrixTailState {
+  const _TrixTailState({
+    required this.params,
+    required this.length,
+    required this.prev2,
+    required this.last,
+  });
+  final ({int period, int signal}) params;
+  final int length;
+  final _TrixTail prev2;
+  final _TrixTail last;
+}
+
+typedef _StochRsiParams = ({
+  int period,
+  int stochPeriod,
+  int smoothK,
+  int smoothD,
+});
+
+class _StochRsiTailState {
+  const _StochRsiTailState({
+    required this.params,
+    required this.rsi,
+    required this.prev2,
+    required this.last,
+  });
+  final _StochRsiParams params;
+
+  /// RSI of every bar, updated in place.
+  final List<double?> rsi;
   final ({double avgGain, double avgLoss}) prev2;
   final ({double avgGain, double avgLoss}) last;
 }

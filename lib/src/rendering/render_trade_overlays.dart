@@ -12,7 +12,9 @@ import '../rendering/render_base_chart.dart';
 import '../trading/trade_models.dart';
 import '../trading/trade_overlay_controller.dart';
 import '../utils/canvas_wrapper.dart';
+import '../utils/chart_semantics_text.dart';
 import '../utils/text_painter_cache.dart';
+import 'render_chart_semantics.dart';
 
 /// Isolated [LeafRenderObjectWidget] painting orders, positions, SL/TP lines,
 /// basket legs, price alerts, and grouped execution markers.
@@ -25,6 +27,7 @@ class TradeOverlaysLayer extends LeafRenderObjectWidget {
     required this.theme,
     required this.devicePixelRatio,
     required this.detailsProvider,
+    this.interactive = true,
   });
 
   /// Chart controller supplying live LTP & viewport updates.
@@ -42,6 +45,9 @@ class TradeOverlaysLayer extends LeafRenderObjectWidget {
   /// Supplies latest [CandleChartRenderDetails].
   final CandleChartRenderDetails? Function() detailsProvider;
 
+  /// Whether assistive technology may cancel orders.
+  final bool interactive;
+
   @override
   TradeOverlaysRenderObject createRenderObject(BuildContext context) {
     return TradeOverlaysRenderObject(
@@ -50,6 +56,8 @@ class TradeOverlaysLayer extends LeafRenderObjectWidget {
       theme: theme,
       devicePixelRatio: devicePixelRatio,
       detailsProvider: detailsProvider,
+      interactive: interactive,
+      textDirection: Directionality.maybeOf(context) ?? TextDirection.ltr,
     );
   }
 
@@ -63,12 +71,15 @@ class TradeOverlaysLayer extends LeafRenderObjectWidget {
       ..tradeController = tradeController
       ..theme = theme
       ..devicePixelRatio = devicePixelRatio
-      ..detailsProvider = detailsProvider;
+      ..detailsProvider = detailsProvider
+      ..interactive = interactive
+      ..textDirection = Directionality.maybeOf(context) ?? TextDirection.ltr;
   }
 }
 
 /// Dedicated [RenderBox] for trading markers and overlays.
-class TradeOverlaysRenderObject extends RenderBox {
+class TradeOverlaysRenderObject extends RenderBox
+    with ThrottledSemanticsUpdate {
   /// Creates a [TradeOverlaysRenderObject].
   TradeOverlaysRenderObject({
     required this._chartController,
@@ -76,12 +87,19 @@ class TradeOverlaysRenderObject extends RenderBox {
     required this._theme,
     required this._devicePixelRatio,
     required this.detailsProvider,
+    this._interactive = true,
+    this._textDirection = TextDirection.ltr,
   });
 
   CandleChartController _chartController;
   TradeOverlayController _tradeController;
   FintechChartTheme _theme;
   double _devicePixelRatio;
+  bool _interactive;
+  TextDirection _textDirection;
+
+  Map<String, Rect> _cancelRects = const <String, Rect>{};
+  Map<String, SemanticsNode> _semanticsNodes = <String, SemanticsNode>{};
 
   /// Supplies latest chart geometry.
   CandleChartRenderDetails? Function() detailsProvider;
@@ -101,6 +119,12 @@ class TradeOverlaysRenderObject extends RenderBox {
             _tradeController.executions.isNotEmpty);
     if (!hasAnyOverlay) return;
     markNeedsPaint();
+    scheduleSemanticsUpdate();
+  }
+
+  void _onTradeChanged() {
+    markNeedsPaint();
+    markNeedsSemanticsUpdate();
   }
 
   CandleChartController get chartController => _chartController;
@@ -110,15 +134,16 @@ class TradeOverlaysRenderObject extends RenderBox {
     _chartController = value;
     if (attached) _chartController.addListener(_onChartChanged);
     markNeedsPaint();
+    markNeedsSemanticsUpdate();
   }
 
   TradeOverlayController get tradeController => _tradeController;
   set tradeController(TradeOverlayController value) {
     if (identical(_tradeController, value)) return;
-    if (attached) _tradeController.removeListener(markNeedsPaint);
+    if (attached) _tradeController.removeListener(_onTradeChanged);
     _tradeController = value;
-    if (attached) _tradeController.addListener(markNeedsPaint);
-    markNeedsPaint();
+    if (attached) _tradeController.addListener(_onTradeChanged);
+    _onTradeChanged();
   }
 
   FintechChartTheme get theme => _theme;
@@ -135,17 +160,33 @@ class TradeOverlaysRenderObject extends RenderBox {
     markNeedsPaint();
   }
 
+  /// Whether assistive technology may cancel orders.
+  bool get interactive => _interactive;
+  set interactive(bool value) {
+    if (_interactive == value) return;
+    _interactive = value;
+    markNeedsSemanticsUpdate();
+  }
+
+  /// Reading direction of the spoken labels.
+  TextDirection get textDirection => _textDirection;
+  set textDirection(TextDirection value) {
+    if (_textDirection == value) return;
+    _textDirection = value;
+    markNeedsSemanticsUpdate();
+  }
+
   @override
   void attach(PipelineOwner owner) {
     super.attach(owner);
     _chartController.addListener(_onChartChanged);
-    _tradeController.addListener(markNeedsPaint);
+    _tradeController.addListener(_onTradeChanged);
   }
 
   @override
   void detach() {
     _chartController.removeListener(_onChartChanged);
-    _tradeController.removeListener(markNeedsPaint);
+    _tradeController.removeListener(_onTradeChanged);
     super.detach();
   }
 
@@ -485,11 +526,115 @@ class TradeOverlaysRenderObject extends RenderBox {
     canvas.restore(); // End plot clip
     canvas.restore();
 
+    _cancelRects = cancelRects;
     _tradeController.registerPaintedTargets(
       orderCancelRects: cancelRects,
       executionMarkerRects: execRects,
       executionGroups: execGroupsMap,
     );
+  }
+
+  bool get _hasSemantics =>
+      (_tradeController.showOrders && _tradeController.orders.isNotEmpty) ||
+      (_tradeController.showPositions &&
+          _tradeController.positions.isNotEmpty) ||
+      (_tradeController.showAlerts && _tradeController.alerts.isNotEmpty);
+
+  @override
+  void describeSemanticsConfiguration(SemanticsConfiguration config) {
+    super.describeSemanticsConfiguration(config);
+    config.isSemanticBoundary = _hasSemantics;
+  }
+
+  @override
+  void assembleSemanticsNode(
+    SemanticsNode node,
+    SemanticsConfiguration config,
+    Iterable<SemanticsNode> children,
+  ) {
+    final details = detailsProvider();
+    final plotRect = details?.plotRect ?? (Offset.zero & size);
+    final nodes = <String, SemanticsNode>{};
+
+    void add(String key, Rect rect, String label, {VoidCallback? onTap}) {
+      if (nodes.containsKey(key)) return;
+      final child =
+          _semanticsNodes[key] ?? SemanticsNode(showOnScreen: showOnScreen);
+      final childConfig = SemanticsConfiguration()
+        ..isSemanticBoundary = true
+        ..textDirection = _textDirection
+        ..label = label
+        ..sortKey = OrdinalSortKey(nodes.length.toDouble());
+      if (onTap != null) {
+        childConfig
+          ..isButton = true
+          ..onTap = onTap;
+      }
+      child
+        ..rect = rect
+        ..updateWith(config: childConfig);
+      nodes[key] = child;
+    }
+
+    // Off-screen price levels are pinned to the nearest plot edge so they stay
+    // reachable.
+    Rect lineRect(double price) {
+      const height = 24.0;
+      final y = details?.viewport.yForPrice(price) ?? plotRect.center.dy;
+      final top = (y - height / 2)
+          .clamp(plotRect.top, math.max(plotRect.top, plotRect.bottom - height))
+          .toDouble();
+      return Rect.fromLTWH(plotRect.left, top, plotRect.width, height);
+    }
+
+    if (_tradeController.showPositions) {
+      for (final pos in _tradeController.positions) {
+        add(
+          'position:${pos.id}',
+          lineRect(pos.averagePrice),
+          ChartSemanticsText.position(_chartController, pos),
+        );
+      }
+    }
+    if (_tradeController.showOrders) {
+      for (final order in _tradeController.orders) {
+        final label = ChartSemanticsText.order(_chartController, order);
+        final rect = lineRect(order.price);
+        add('order:${order.id}', rect, label);
+        if (_interactive) {
+          add(
+            'cancel:${order.id}',
+            _cancelRects[order.id] ??
+                Rect.fromLTRB(
+                  rect.right - rect.height,
+                  rect.top,
+                  rect.right,
+                  rect.bottom,
+                ),
+            'Cancel $label',
+            onTap: () => _tradeController.cancelOrder(order.id),
+          );
+        }
+      }
+    }
+    if (_tradeController.showAlerts) {
+      for (final alert in _tradeController.alerts) {
+        add(
+          'alert:${alert.id}',
+          lineRect(alert.price),
+          ChartSemanticsText.alert(_chartController, alert),
+        );
+      }
+    }
+
+    _semanticsNodes = nodes;
+    super.assembleSemanticsNode(node, config, nodes.values.toList());
+  }
+
+  @override
+  void clearSemantics() {
+    super.clearSemantics();
+    _semanticsNodes = <String, SemanticsNode>{};
   }
 
   static Path _chevronPath(Offset tip, {required bool isBuy}) {

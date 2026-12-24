@@ -1,3 +1,42 @@
+## Unreleased
+
+- **Screen reader support**: the candle series is now an adjustable semantics node with a summary label and per-candle stepping, and orders (with a Cancel button), positions, and price alerts are exposed as individual nodes.
+- **Keyboard candle stepping**: `Shift+ArrowLeft` / `Shift+ArrowRight` in `ChartDrawingShortcuts`, plus `CrossHairController.stepCandle`.
+- **Fixed**: indicator values on live data. When a bar's final tick and the next bar arrived in the same frame, 22 of 25 indicators kept a stale value for the closed bar. Late corrections to older bars were ignored by indicators, custom scripts, and the cached candle and volume drawing.
+- **Added**: scripts accept indented `if` / `else` bodies as well as braces.
+- **Changed**: only the first line of an indented body without braces used to be conditional, and the rest ran on every bar. The whole body is now conditional, so results of such scripts change. Uneven indentation is a compile error.
+- **Added**: scripts support `var` declarations, which keep their value from bar to bar, and type names in declarations (`float x = close`). `var` used to be ignored, so such variables were reset on every bar.
+- **Fixed**: `na(x)` was read as the value `na` followed by a separate statement, so the test never ran.
+- **Changed**: two statements on one line without a `;` between them are now a compile error. `varip` is reported as unsupported.
+- **Added**: scripts can use the chart's own indicators: `ta.macd`, `ta.bb`, `ta.kc`, `ta.donchian`, `ta.supertrend`, `ta.sar`, `ta.dmi`, `ta.adx`, `ta.stoch`, `ta.cci`, `ta.mfi`, `ta.vwap`, `ta.obv`, `ta.cvd`, `ta.ichimoku`, `ta.pivots`, `ta.autofib`, `ta.dema`, `ta.tema` and `ta.hma`. Several values are assigned with `[a, b, c] = ta.macd(...)`. Code that switches over the sealed `ScriptStmt` class needs a case for `ScriptTupleAssignStmt`.
+- **Added**: ten indicators, on the chart and in scripts: VWMA, Williams %R, Stochastic RSI, Aroon, Chaikin Money Flow, TRIX, Awesome Oscillator, Rate of Change, Standard Deviation and Choppiness Index. Code that switches over every `IndicatorType` needs cases for them.
+- **Added**: 53 more indicators on the chart, 88 in total. Overlays: `alma`, `dwma`, `smma`, `lsma`, `zlema`, `kama`, `mcGinley`, `maCross`, `maRibbon`, `guppy`, `alligator`, `envelope`, `vwapBands`, `chandelierExit`, `chandeKrollStop`, `volatilityStop`, `centralPivotRange`, `camarillaPivots`, `fibonacciPivots`, `previousDay`, `previousWeek`, `openingRange`, `week52`, `fractals`, `zigZag`. Sub-charts: `accumulationDistribution`, `advanceDecline`, `balanceOfPower`, `chaikinOscillator`, `chandeMomentum`, `connorsRsi`, `coppockCurve`, `detrendedPrice`, `elderForce`, `fisherTransform`, `historicalVolatility`, `massIndex`, `momentum`, `netVolume`, `negativeVolume`, `volumeOscillator`, `priceVolumeTrend`, `rankCorrelation`, `relativeVigor`, `relativeVolatility`, `smiErgodic`, `squeezeMomentum`, `trendStrength`, `trueStrength`, `ultimateOscillator`, `vortex`, `waveTrend`, `zScore`. They are not available as `ta.*` functions in scripts. Code that switches over every `IndicatorType` needs cases for them.
+- **Added**: with two or more overlay indicators, a button folds the on-chart legend into a count. In a short pane it starts folded.
+- **Fixed**: the legend showed an old value for indicators that have none on the latest bar, such as the inactive side of a Supertrend.
+- **Changed**: sub-charts in `FintechMultiPaneChart` shrink in short panes, so the main chart keeps at least 45% of the height. Many sub-charts used to hide it or overflow.
+- **Changed**: `FintechDualChart` keeps the state of its panes when `orientation` changes.
+- **Added**: panes of `FintechMultiChartGrid` accept `compareController`, `crossHairController`, `enableTapAndTrade` and `onCreateAlertAtPrice`, and the grid has `showDrawingStepBanner`.
+- **Fixed**: the OHLC text in `FintechMultiChartGrid` panes ran under the maximize button.
+- **Added**: "MACD + Supertrend" script preset.
+- **Fixed**: the Pivot Points indicator used the high and low of all earlier days. It now uses the previous day only, so its levels change on charts with more than two days of data.
+- **Fixed**: `ta.sma` of a series that starts late, such as `ta.sma(ta.rsi(close, 14), 3)`, began one bar late.
+- **Performance**: custom scripts no longer rerun over the whole history on every tick. `ScriptController` keeps the script's state and executes only the live and new bars, with identical results. Scripts that read future bars still rerun in full. `ScriptSession` exposes the same for direct use of the engine.
+- **Fixed**: a running script closed an open trade execution card on every tick, and notified the chart twice per tick.
+- **Added**: `CandleChartController.historyRevision`, which changes whenever bars before the live tail may have changed.
+- **Fixed**: linked panes in `FintechMultiChartGrid` and `FintechDualChart` now align by date. Panes with the same timeframe but different amounts of history used to show different dates, and live ticks could pull other panes back.
+- **Fixed**: indicator legends and the zoom/scroll pill no longer overflow in narrow panes. Legends wrap onto extra lines, and the pill scales down.
+- **Performance**: `FintechMultiPaneChart` rebuilt the whole chart, and `ChartDrawingToolbar` every button, on each indicator tick. Both now rebuild only when something they show changes.
+- **Performance**: the OHLC text and indicator legend values update at most 10 times a second on live ticks. Moving the crosshair, a new bar, or changing indicators still updates them at once.
+- **Performance**: shaded bands (Bollinger, Keltner, Donchian and script `fill`) are drawn as triangles where the two lines do not cross.
+- **Fixed**: `overlayBuilder` and `inlineOhlcBuilder` in `FintechCandleChart` now update on live ticks, and changes to axis sizes or decimals apply at once. Before, this depended on having an indicator.
+- **Fixed**: the stop label of long and short position drawings showed `--0.01%` when the stop was on the profitable side of the entry. It now shows `+0.01%`. Percentages for negative entry prices also have the right sign.
+- **Example**: status messages hide after four seconds, and trailing stop moves no longer show one.
+- **Example**: added a "Link time" toggle (off by default) for the split layouts.
+- **Example**: tap a chart in the 2 and 4 chart layouts to select it. Search, interval, range, indicators, drawings, replay and orders apply to that chart. The simulated live data feeds every chart.
+- **Example**: 2 and 4 chart layouts on phones, a layout for phones held sideways, line icons instead of emoji, and a new indicator panel with search, categories, favourites and an editor for inputs and colors.
+- **Example**: split into modules, with fewer rebuilds while streaming, a chart-first layout on tablets, and a 500 ticks per second benchmark (`example/benchmark/stream_benchmark.dart`).
+- **Changed**: the chart no longer exposes a generic semantic tap/long-press. A synthesized tap landed at the chart center and could trigger a Tap & Trade order request.
+
 ## 1.0.0 - Public Package Release: Streaming Ingestion, Custom Overlays & Placement API
 
 - **Any-Source WebSocket, Binary Buffer & Tick Stream Ingestion (`CandleChartController`, `MarketTick`, `TickVolumeMode`, `MarketHours`)**:

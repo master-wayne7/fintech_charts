@@ -171,6 +171,13 @@ abstract final class RangePositionVwapPainter {
     );
   }
 
+  /// Formats a gain as `+1.00%`, a loss as `-1.00%` and no change as `0.00%`.
+  static String _signedPercent(double percent) {
+    final text = percent.abs().toStringAsFixed(2);
+    if (double.tryParse(text) == 0) return '$text%';
+    return '${percent < 0 ? '-' : '+'}$text%';
+  }
+
   static void _paintLongShort({
     required Canvas canvas,
     required Rect plotRect,
@@ -241,7 +248,7 @@ abstract final class RangePositionVwapPainter {
       canvas: canvas,
       textCache: textCache,
       text:
-          'Target: ${AxisTickCalculator.formatPrice(metrics.targetPrice, decimalPlaces: decimalPlaces)} (+${metrics.targetPercent.toStringAsFixed(2)}%)',
+          'Target: ${AxisTickCalculator.formatPrice(metrics.targetPrice, decimalPlaces: decimalPlaces)} (${_signedPercent(metrics.targetPercent)})',
       anchor: Offset(centerX, targetY + (isLong ? -12 : 12)),
       textStyle: theme.crosshairPillTextStyle.copyWith(fontSize: 10),
       backgroundColor: theme.bullishColor.withValues(alpha: 0.9),
@@ -265,7 +272,7 @@ abstract final class RangePositionVwapPainter {
       canvas: canvas,
       textCache: textCache,
       text:
-          'Stop: ${AxisTickCalculator.formatPrice(metrics.stopPrice, decimalPlaces: decimalPlaces)} (-${metrics.stopPercent.toStringAsFixed(2)}%)',
+          'Stop: ${AxisTickCalculator.formatPrice(metrics.stopPrice, decimalPlaces: decimalPlaces)} (${_signedPercent(-metrics.stopPercent)})',
       anchor: Offset(centerX, stopY + (isLong ? 12 : -12)),
       textStyle: theme.crosshairPillTextStyle.copyWith(fontSize: 10),
       backgroundColor: theme.bearishColor.withValues(alpha: 0.9),

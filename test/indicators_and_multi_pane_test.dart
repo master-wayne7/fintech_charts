@@ -61,37 +61,31 @@ void main() {
       expect(hist, closeTo(macdLine - signal, 1e-9));
     });
 
-    test(
-      'computes all 25 IndicatorTypes cleanly on normal and empty series',
-      () {
-        final candles = _sampleCandles(80);
-        for (final type in IndicatorType.values) {
-          final cfg = IndicatorInstanceConfig.defaults(
-            type,
-            id: 't_${type.name}',
-          );
-          final out = IndicatorCalculator.compute(
-            config: cfg,
-            candles: candles,
-          );
-          expect(out.type, type);
-          for (final s in out.series) {
-            for (final v in s.values) {
-              if (v != null) {
-                expect(v.isFinite, isTrue, reason: 'Non-finite value in $type');
-              }
+    test('computes all IndicatorTypes cleanly on normal and empty series', () {
+      final candles = _sampleCandles(80);
+      for (final type in IndicatorType.values) {
+        final cfg = IndicatorInstanceConfig.defaults(
+          type,
+          id: 't_${type.name}',
+        );
+        final out = IndicatorCalculator.compute(config: cfg, candles: candles);
+        expect(out.type, type);
+        for (final s in out.series) {
+          for (final v in s.values) {
+            if (v != null) {
+              expect(v.isFinite, isTrue, reason: 'Non-finite value in $type');
             }
           }
-
-          // Empty candle list must never throw.
-          final emptyOut = IndicatorCalculator.compute(
-            config: cfg,
-            candles: const <Candle>[],
-          );
-          expect(emptyOut.type, type);
         }
-      },
-    );
+
+        // Empty candle list must never throw.
+        final emptyOut = IndicatorCalculator.compute(
+          config: cfg,
+          candles: const <Candle>[],
+        );
+        expect(emptyOut.type, type);
+      }
+    });
   });
 
   group('IndicatorController', () {

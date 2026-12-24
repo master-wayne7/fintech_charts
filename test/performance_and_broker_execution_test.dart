@@ -156,8 +156,8 @@ void main() {
     );
   });
 
-  group('Incremental O(1) Indicator Updates (All 25 Indicators)', () {
-    test('IndicatorController updates all 25 indicators incrementally bit-for-bit identically to full compute()', () {
+  group('Incremental O(1) Indicator Updates (All Indicators)', () {
+    test('IndicatorController updates all indicators incrementally bit-for-bit identically to full compute()', () {
       final baseCandles = _makeRealisticCandles(120);
       final chartCtrl = CandleChartController(
         initialCandles: baseCandles,

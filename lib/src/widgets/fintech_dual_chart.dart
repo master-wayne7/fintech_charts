@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../controllers/candle_chart_controller.dart';
 import '../controllers/crosshair_controller.dart';
+import '../controllers/viewport_link.dart';
 import '../drawing/chart_draw_controller.dart';
 import '../drawing/drawing_builder_controller.dart';
 import '../indicators/indicator_controller.dart';
@@ -124,7 +125,7 @@ class FintechDualChart extends StatefulWidget {
 
 class _FintechDualChartState extends State<FintechDualChart> {
   CrosshairSyncController? _ownedSync;
-  bool _applyingViewportSync = false;
+  final ViewportLink _viewportLink = ViewportLink();
 
   CrosshairSyncController get _effectiveSync =>
       widget.crosshairSyncController ?? _ownedSync!;
@@ -135,7 +136,7 @@ class _FintechDualChartState extends State<FintechDualChart> {
     if (widget.crosshairSyncController == null) {
       _ownedSync = CrosshairSyncController();
     }
-    _attachViewportSync();
+    _updateViewportLink();
   }
 
   @override
@@ -148,69 +149,25 @@ class _FintechDualChartState extends State<FintechDualChart> {
       _ownedSync = null;
     }
 
-    if (!identical(oldWidget.primaryController, widget.primaryController) ||
-        !identical(oldWidget.secondaryController, widget.secondaryController)) {
-      oldWidget.primaryController.removeListener(_onPrimaryViewportChanged);
-      oldWidget.secondaryController.removeListener(_onSecondaryViewportChanged);
-      _attachViewportSync();
-    }
+    _updateViewportLink();
   }
 
-  void _attachViewportSync() {
-    widget.primaryController.addListener(_onPrimaryViewportChanged);
-    widget.secondaryController.addListener(_onSecondaryViewportChanged);
+  void _updateViewportLink() {
+    _viewportLink.update(
+      controllers: <CandleChartController>[
+        widget.primaryController,
+        widget.secondaryController,
+      ],
+      enabled: widget.syncMode == DualChartSyncMode.fullViewport,
+      source: widget.primaryController,
+    );
   }
 
   @override
   void dispose() {
-    widget.primaryController.removeListener(_onPrimaryViewportChanged);
-    widget.secondaryController.removeListener(_onSecondaryViewportChanged);
+    _viewportLink.dispose();
     _ownedSync?.dispose();
     super.dispose();
-  }
-
-  void _onPrimaryViewportChanged() {
-    _syncViewport(
-      source: widget.primaryController,
-      target: widget.secondaryController,
-    );
-  }
-
-  void _onSecondaryViewportChanged() {
-    _syncViewport(
-      source: widget.secondaryController,
-      target: widget.primaryController,
-    );
-  }
-
-  void _syncViewport({
-    required CandleChartController source,
-    required CandleChartController target,
-  }) {
-    if (widget.syncMode != DualChartSyncMode.fullViewport) return;
-    if (_applyingViewportSync) return;
-
-    _applyingViewportSync = true;
-    try {
-      double targetRightBarIndex = source.rightBarIndex;
-      if (source.displayCandles.isNotEmpty &&
-          target.displayCandles.isNotEmpty &&
-          source.timeframe != target.timeframe) {
-        const refRect = Rect.fromLTWH(0, 0, 800, 400);
-        final srcMapper = source.createMapper(refRect);
-        final rightTimeMs = srcMapper.timeByXOffset(refRect.right);
-        final dstMapper = target.createMapper(refRect);
-        final mappedX = dstMapper.xOffsetByTime(rightTimeMs);
-        targetRightBarIndex = dstMapper.viewport.barIndexForX(mappedX);
-      }
-
-      target.setViewportPosition(
-        rightBarIndex: targetRightBarIndex,
-        barSpacing: source.barSpacing,
-      );
-    } finally {
-      _applyingViewportSync = false;
-    }
   }
 
   Widget _buildPane({
@@ -284,8 +241,10 @@ class _FintechDualChartState extends State<FintechDualChart> {
       color: effectiveTheme.axisBorderColor,
     );
 
-    return isHorizontal
-        ? Row(children: <Widget>[primaryPane, divider, secondaryPane])
-        : Column(children: <Widget>[primaryPane, divider, secondaryPane]);
+    // One Flex for both, so the panes keep their state when it flips.
+    return Flex(
+      direction: isHorizontal ? Axis.horizontal : Axis.vertical,
+      children: <Widget>[primaryPane, divider, secondaryPane],
+    );
   }
 }

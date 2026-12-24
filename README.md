@@ -11,7 +11,7 @@ Whether you are building a mobile trading app, a multi-monitor desktop terminal,
 
 ## Live Demo & Screenshots
 
-Try the interactive Flutter Web studio live (500 Hz tick simulator, all 37 drawing tools, 25 indicators, Option Chain, Bar Replay, VPVR, and scripting): **[https://master-wayne7.github.io/fintech_charts/](https://master-wayne7.github.io/fintech_charts/)**
+Try the interactive Flutter Web studio live (500 Hz tick simulator, all 37 drawing tools, 88 indicators, Option Chain, Bar Replay, VPVR, and scripting): **[https://master-wayne7.github.io/fintech_charts/](https://master-wayne7.github.io/fintech_charts/)**
 
 | Desktop Trading Terminal & Option Chain | Drawings (Fib + Trendline) & Multi-Pane RSI under 500 Hz Stream |
 | :---: | :---: |
@@ -453,10 +453,10 @@ FintechMultiPaneChart(
 
 ## 7. Technical Indicators & Multi-Pane Sub-Charts
 
-`IndicatorController` caches indicator outputs across pan/zoom ticks and uses incremental tail updates (`IndicatorCalculator.updateLastTick`) so live ticks and single-bar appends across all 25 built-in indicators update in $O(1)$ / $O(P)$ time instead of recomputing full arrays.
+`IndicatorController` caches indicator outputs across pan/zoom ticks and uses incremental tail updates (`IndicatorCalculator.updateLastTick`) so live ticks and single-bar appends across all 88 built-in indicators update in $O(1)$ / $O(P)$ time instead of recomputing full arrays.
 
-- **15 Overlay Indicators (`IndicatorPlacement.overlay`)**: `sma`, `ema`, `wma`, `dema`, `tema`, `hma`, `vwap`, `bollingerBands`, `keltnerChannel`, `donchianChannel`, `supertrend`, `parabolicSar`, `ichimoku`, `pivotPoints`, `autoFib`
-- **10 Resizable Sub-Chart Oscillators (`IndicatorPlacement.subchart`)**: `volume`, `rsi`, `macd`, `stochastic`, `adx`, `atr`, `cci`, `mfi`, `obv`, `cvd`
+- **41 Overlay Indicators (`IndicatorPlacement.overlay`)**: `sma`, `ema`, `wma`, `dema`, `tema`, `hma`, `vwma`, `vwap`, `bollingerBands`, `keltnerChannel`, `donchianChannel`, `supertrend`, `parabolicSar`, `ichimoku`, `pivotPoints`, `autoFib`, `alma`, `dwma`, `smma`, `lsma`, `zlema`, `kama`, `mcGinley`, `maCross`, `maRibbon`, `guppy`, `alligator`, `envelope`, `vwapBands`, `chandelierExit`, `chandeKrollStop`, `volatilityStop`, `centralPivotRange`, `camarillaPivots`, `fibonacciPivots`, `previousDay`, `previousWeek`, `openingRange`, `week52`, `fractals`, `zigZag`
+- **47 Resizable Sub-Chart Indicators (`IndicatorPlacement.subchart`)**: `volume`, `rsi`, `macd`, `stochastic`, `adx`, `atr`, `cci`, `mfi`, `obv`, `cvd`, `williamsR`, `stochasticRsi`, `aroon`, `chaikinMoneyFlow`, `trix`, `awesomeOscillator`, `rateOfChange`, `standardDeviation`, `choppiness`, `accumulationDistribution`, `advanceDecline`, `balanceOfPower`, `chaikinOscillator`, `chandeMomentum`, `connorsRsi`, `coppockCurve`, `detrendedPrice`, `elderForce`, `fisherTransform`, `historicalVolatility`, `massIndex`, `momentum`, `netVolume`, `negativeVolume`, `volumeOscillator`, `priceVolumeTrend`, `rankCorrelation`, `relativeVigor`, `relativeVolatility`, `smiErgodic`, `squeezeMomentum`, `trendStrength`, `trueStrength`, `ultimateOscillator`, `vortex`, `waveTrend`, `zScore`
 
 ```dart
 final indicatorController = IndicatorController(chartController: controller)
@@ -468,7 +468,9 @@ final indicatorController = IndicatorController(chartController: controller)
 Ready-to-embed pure-`widgets.dart` panels:
 - `IndicatorSelectorPanel(indicatorController: ...)` — searchable categorized picker
 - `ActiveIndicatorsPanel(indicatorController: ...)` — visibility, period edits, removal
-- `IndicatorLegendOverlay` — built into `FintechCandleChart` (`showIndicatorLegend: true`) with hover `Hide`/`Bring Forward`/`Remove` controls
+- `IndicatorLegendOverlay` — built into `FintechCandleChart` (`showIndicatorLegend: true`) with hover `Hide`/`Bring Forward`/`Remove` controls. Two or more names fold into a count.
+
+In a short pane the sub-charts shrink so that the main chart keeps at least 45% of the height.
 
 ---
 
@@ -504,10 +506,15 @@ Wrap your workspace in `ChartDrawingShortcuts` to enable keyboard hotkeys (autom
 | `Ctrl/Cmd+C` / `Ctrl/Cmd+V` | Duplicate selected drawing |
 | `Delete` / `Backspace` / `Escape` | Delete selected unlocked drawing / Cancel tool or deselect |
 | `ArrowLeft` / `Right` / `Up` / `Down` | Nudge selected drawing or pan chart |
+| `Shift+ArrowLeft` / `Shift+ArrowRight` | Step the crosshair one candle and read it aloud (`Escape` dismisses; needs `crossHairController`) |
 | `Ctrl+ArrowUp` / `Ctrl+ArrowDown` | Zoom X-axis in / out |
 | `Alt+R` / `/` | Reset view / Trigger `onOpenIndicators` |
 
 Save/restore drawings anytime via `drawController.exportJson()` and `drawController.importJson(json)`. Persisted non-hidden drawings automatically render from a cached GPU `ui.Picture` inside `DrawingsRenderObject` so live price ticks and interactive tool previews stay smooth with dozens of active annotations.
+
+### Screen readers
+
+`FintechCandleChart` exposes the candle series as one adjustable node. Its label summarizes symbol (`symbolLabel`), timeframe, last price, and change; its value is the inspected candle's date and OHLCV. Increase/decrease step one candle, and *Return to latest candle* resumes the live view. Orders, positions, and price alerts are separate nodes, and each order has a *Cancel* button. Tick-driven updates are limited to one per second. Spoken text is currently English only, and `enableGestures: false` disables stepping and cancelling.
 
 ---
 
@@ -554,7 +561,7 @@ final tradeController = TradeOverlayController(
 ## 10. Multi-Chart Layouts, Bar Replay, Compare, Object Tree & Data Window
 
 - **Dual Chart (`FintechDualChart`)**: Side-by-side or stacked (`DualChartOrientation.sideBySide` / `stacked`) with `DualChartSyncMode.crosshairOnly` or `fullViewport`.
-- **1–8 Pane Synchronized Grid (`FintechMultiChartGrid`)**: Presets `ChartGridPreset.single1`, `cols2`, `rows2`, `grid3`, `grid4`, `grid6`, `grid8` with maximize/restore (`⤢`), shared `CrosshairSyncController`, and optional `syncViewport: true`.
+- **1–8 Pane Synchronized Grid (`FintechMultiChartGrid`)**: Presets `ChartGridPreset.single1`, `cols2`, `rows2`, `grid3`, `grid4`, `grid6`, `grid8` with maximize/restore (`⤢`), shared `CrosshairSyncController`, and optional `syncViewport: true` to link pan and zoom by date.
 - **Bar Replay (`BarReplayController` + `BarReplayControls`)**: Interactive historical stepping (`startReplay()`, `stepForward()`, `stepBackward()`, `play()`/`pause()`, `setSpeedMultiplier(...)`, `exitReplay()`).
 - **Compare Symbols (`CompareSymbolController`)**: Overlay multiple instruments (`addOrUpdateSeries(CompareSymbolSeries(...))`) normalized to `%` return against the first visible bar.
 - **Object Tree (`ObjectTreePanel`)**: Inspect and toggle visibility, lock state, z-order, and deletion across indicators, drawings, compare overlays, volume, and VPVR.
@@ -587,6 +594,62 @@ if crossover(fast, slow) {
 ```
 
 Supports `ta.*` / `input.*` / `math.*` aliases, `plot`, `hline`, `fill`, `barcolor`, `strategy.entry`, `strategy.close`, `strategy.exit` (intrabar SL/TP), and outputs `BacktestReport` equity curve, win rate, profit factor, max drawdown, and `ChartTradeExecution` markers.
+
+`if` / `else` bodies can use braces or indentation:
+
+```
+if crossover(fast, slow)
+    strategy.entry('Long', 'long')
+    strategy.exit('Stop', stop=close - 5)
+else if crossunder(fast, slow)
+    strategy.close('Long')
+```
+
+Every line of an indented body needs the same indentation (a tab counts as four columns); uneven indentation is reported as a compile error.
+
+Variables declared with `var` are set once and keep their value from bar to bar; change them with `:=`. Type names (`int`, `float`, `bool`, `color`, `string`) are accepted but not checked:
+
+```
+var int streak = 0
+streak := close > open ? streak + 1 : 0
+plot(streak)
+```
+
+Changes made by earlier ticks of the current bar are undone before the script runs again, so a counter advances once per bar.
+
+The chart's own indicators are available too, with the same values. Functions that return several values are assigned to names in brackets, and `_` skips one:
+
+```
+[macd, signal, hist] = ta.macd(close, 12, 26, 9)
+[line, direction] = ta.supertrend(3, 10)
+[_, upper, lower] = ta.bb(close, 20, 2)
+plot(direction < 0 ? line : na, color=color.green)
+```
+
+| Function | Returns |
+|---|---|
+| `ta.sma`, `ta.ema`, `ta.wma`, `ta.rma`, `ta.dema`, `ta.tema`, `ta.hma`, `ta.vwma` `(source, length)` | value |
+| `ta.rsi`, `ta.cci`, `ta.mfi` `(source, length)` | value (the chart uses `hlc3` for CCI and MFI) |
+| `ta.stoch(source, high, low, length)` | %K; smooth it with `ta.sma` for %D |
+| `ta.macd(source, fastlen, slowlen, siglen)` | `[macd, signal, histogram]` |
+| `ta.bb(source, length, mult=2)`, `ta.kc(source, length, mult=1.5)`, `ta.donchian(length=20)` | `[middle, upper, lower]` |
+| `ta.stochrsi(source, rsiLength=14, stochLength=14, smoothK=3, smoothD=3)` | `[k, d]` |
+| `ta.trix(source, length)` | value in hundredths of a percent; smooth it with `ta.ema` for the signal line |
+| `ta.roc(source, length=9)`, `ta.stdev(source, length)` | value |
+| `ta.wpr(length=14)`, `ta.cmf(length=20)`, `ta.chop(length=14)`, `ta.ao(fastlen=5, slowlen=34)` | value |
+| `ta.aroon(length=14)` | `[up, down]` |
+| `ta.supertrend(factor=3, atrPeriod=10)` | `[line, direction]`, where the direction is `-1` in an uptrend and `1` in a downtrend |
+| `ta.sar(start=0.02, inc=0.02, max=0.2)` | value |
+| `ta.dmi(diLength=14, adxSmoothing=14)`, `ta.adx(length=14)` | `[plusDi, minusDi, adx]`, value |
+| `ta.ichimoku(conversion=9, base=26, spanB=52)` | `[tenkan, kijun, spanA, spanB]`, not shifted |
+| `ta.vwap`, `ta.vwap(source)` | value, restarting each UTC day |
+| `ta.obv`, `ta.cvd`, `ta.tr`, `ta.atr(length)` | value |
+| `ta.pivots()` | `[pivot, r1, s1, r2, s2]` from the previous UTC day |
+| `ta.autofib(lookback=50)` | levels `[0, 0.382, 0.5, 0.618, 1]` |
+
+Functions with a `source` only see the bars on which they run, so call them outside `if` blocks. The others always cover every bar, apart from `ta.atr` and `ta.kc`.
+
+On live data only the latest and new bars are executed. The whole history runs again when older bars change, or on every update if the script reads future bars (for example `close[-1]`).
 
 ---
 
@@ -624,5 +687,5 @@ final offscreenPng = await ChartSnapshotExporter.renderOffscreenPng(
 ## Documentation & License
 
 - [CHANGELOG.md](CHANGELOG.md) — Release history.
-- [Example App](example/lib/main.dart) — Full interactive showcase app (`1-Pane`/`2-Split`/`4-Grid`, live `10/100/500 Hz` streaming, all 37 tools, 25 indicators, VPVR, Bar Replay, Compare, Scripting).
+- [Example App](example/lib/main.dart) — Full interactive showcase app (`1-Pane`/`2-Split`/`4-Grid`, live `10/100/500 Hz` streaming, all 37 tools, 88 indicators, VPVR, Bar Replay, Compare, Scripting).
 - Licensed under the **MIT License** ([LICENSE](LICENSE)).

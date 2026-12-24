@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -34,7 +35,12 @@ class IndicatorController extends ChangeNotifier with FrameSafeNotifier {
   final Map<String, double> _customSubChartHeights = <String, double>{};
 
   int _idCounter = 1;
+
+  /// Beyond this many new bars, one full recompute beats replaying each bar.
+  static const int _maxReplayedBars = 16;
+
   int _lastCandleCount = -1;
+  int _lastHistoryRevision = -1;
   Candle? _lastTailCandle;
   Candle? _lastHeadCandle;
   CandleChartType? _lastChartType;
@@ -309,31 +315,20 @@ class IndicatorController extends ChangeNotifier with FrameSafeNotifier {
         _lastCandleCount > 0 &&
         _chartController.chartType == _lastChartType &&
         _lastHeadCandle == list.first &&
+        _chartController.historyRevision == _lastHistoryRevision &&
         _lastTailCandle != null &&
-        ((list.length == _lastCandleCount &&
-                list.last.timestampMs == _lastTailCandle!.timestampMs) ||
-            (list.length == _lastCandleCount + 1 &&
-                list.last.timestampMs > _lastTailCandle!.timestampMs));
+        list.length >= _lastCandleCount &&
+        list.length <= _lastCandleCount + _maxReplayedBars &&
+        list[_lastCandleCount - 1].timestampMs == _lastTailCandle!.timestampMs;
 
     if (canIncrement) {
-      final isAppend = list.length == _lastCandleCount + 1;
-      for (final c in _configs) {
-        final prev = _outputs[c.id];
-        if (prev != null) {
-          _outputs[c.id] = IndicatorCalculator.updateLastTick(
-            config: c,
-            candles: list,
-            previous: prev,
-            isAppend: isAppend,
-            incrementalCache: _incrementalStates,
-          );
-        } else {
-          _outputs[c.id] = IndicatorCalculator.compute(
-            config: c,
-            candles: list,
-            incrementalCache: _incrementalStates,
-          );
-        }
+      // Several changes can arrive in one frame. Settle the previous tail at
+      // its final value first, then add each new bar in order.
+      if (list[_lastCandleCount - 1] != _lastTailCandle) {
+        _updateTail(list, _lastCandleCount, isAppend: false);
+      }
+      for (var n = _lastCandleCount + 1; n <= list.length; n++) {
+        _updateTail(list, n, isAppend: true);
       }
       _incrementalUpdateCount++;
       _captureCandleSignature();
@@ -346,11 +341,33 @@ class IndicatorController extends ChangeNotifier with FrameSafeNotifier {
     notifyListenersFrameSafe();
   }
 
+  /// Updates every output for the first [length] bars of [list].
+  void _updateTail(List<Candle> list, int length, {required bool isAppend}) {
+    final candles = length == list.length ? list : _CandlePrefix(list, length);
+    for (final c in _configs) {
+      final prev = _outputs[c.id];
+      _outputs[c.id] = prev == null
+          ? IndicatorCalculator.compute(
+              config: c,
+              candles: candles,
+              incrementalCache: _incrementalStates,
+            )
+          : IndicatorCalculator.updateLastTick(
+              config: c,
+              candles: candles,
+              previous: prev,
+              isAppend: isAppend,
+              incrementalCache: _incrementalStates,
+            );
+    }
+  }
+
   bool _hasCandleDataChanged() {
     final list = _chartController.displayCandles;
     final tail = list.isEmpty ? null : list.last;
     final head = list.isEmpty ? null : list.first;
-    return list.length != _lastCandleCount ||
+    return _chartController.historyRevision != _lastHistoryRevision ||
+        list.length != _lastCandleCount ||
         tail != _lastTailCandle ||
         head != _lastHeadCandle ||
         _chartController.chartType != _lastChartType;
@@ -359,6 +376,7 @@ class IndicatorController extends ChangeNotifier with FrameSafeNotifier {
   void _captureCandleSignature() {
     final list = _chartController.displayCandles;
     _lastCandleCount = list.length;
+    _lastHistoryRevision = _chartController.historyRevision;
     _lastTailCandle = list.isEmpty ? null : list.last;
     _lastHeadCandle = list.isEmpty ? null : list.first;
     _lastChartType = _chartController.chartType;
@@ -383,4 +401,25 @@ class IndicatorController extends ChangeNotifier with FrameSafeNotifier {
     _chartController.removeListener(_onChartChanged);
     super.dispose();
   }
+}
+
+/// Read-only view of the first [length] candles, without copying.
+class _CandlePrefix extends ListBase<Candle> {
+  _CandlePrefix(this._source, this.length);
+
+  final List<Candle> _source;
+
+  @override
+  final int length;
+
+  @override
+  Candle operator [](int index) =>
+      _source[RangeError.checkValidIndex(index, this)];
+
+  @override
+  set length(int value) => throw UnsupportedError('Read-only view');
+
+  @override
+  void operator []=(int index, Candle value) =>
+      throw UnsupportedError('Read-only view');
 }

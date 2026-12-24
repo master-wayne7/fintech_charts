@@ -81,6 +81,7 @@ class CandleChartController extends ChangeNotifier with FrameSafeNotifier {
 
   /// Sets or clears per-bar candle/column/OHLC bar color overrides.
   void setBarColorOverrides(List<Color?>? colors) {
+    if (listEquals(colors, _barColorOverrides)) return;
     _barColorOverrides = colors == null
         ? null
         : List<Color?>.unmodifiable(colors);
@@ -93,6 +94,15 @@ class CandleChartController extends ChangeNotifier with FrameSafeNotifier {
   /// Transformed series rendered by the active [chartType] (cached between
   /// source updates so panning/zooming stays zero-allocation).
   List<Candle> get displayCandles => _displayCandles;
+
+  int _historyRevision = 0;
+
+  /// Changes whenever bars before the live tail of [displayCandles] may have
+  /// changed (replaced series, loaded history, late corrections, chart type).
+  ///
+  /// Updating the latest bar or appending new ones keeps it unchanged, so
+  /// caches of older bars stay valid as long as this value does.
+  int get historyRevision => _historyRevision;
 
   /// Direct length of raw source candles without allocating a copy.
   int get candleCount => _candles.length;
@@ -586,7 +596,7 @@ class CandleChartController extends ChangeNotifier with FrameSafeNotifier {
       }
     } else {
       // Out-of-order timestamp: update matching bar or insert in sorted slot.
-      _insertOrReplaceSorted(candle);
+      if (!_insertOrReplaceSorted(candle)) return false;
       _rebuildDisplaySeries();
     }
 
@@ -627,15 +637,17 @@ class CandleChartController extends ChangeNotifier with FrameSafeNotifier {
     return true;
   }
 
-  void _insertOrReplaceSorted(Candle candle) {
+  /// Returns `false` when an identical bar is already stored.
+  bool _insertOrReplaceSorted(Candle candle) {
     var low = 0;
     var high = _candles.length - 1;
     while (low <= high) {
       final mid = low + ((high - low) >> 1);
       final midTs = _candles[mid].timestampMs;
       if (midTs == candle.timestampMs) {
+        if (_candles[mid] == candle) return false;
         _candles[mid] = candle;
-        return;
+        return true;
       } else if (midTs < candle.timestampMs) {
         low = mid + 1;
       } else {
@@ -648,6 +660,7 @@ class CandleChartController extends ChangeNotifier with FrameSafeNotifier {
     _candles
       ..clear()
       ..addAll(list);
+    return true;
   }
 
   void _updateDisplayTail({required bool isAppend}) {
@@ -694,7 +707,11 @@ class CandleChartController extends ChangeNotifier with FrameSafeNotifier {
         return;
 
       case CandleChartType.renko:
+        // Most ticks do not complete a brick and leave the series unchanged.
+        final previous = _derivedCandles;
+        final revision = _historyRevision;
         _rebuildDisplaySeries();
+        if (listEquals(previous, _derivedCandles)) _historyRevision = revision;
         return;
     }
   }
@@ -981,6 +998,7 @@ class CandleChartController extends ChangeNotifier with FrameSafeNotifier {
   }
 
   void _rebuildDisplaySeries() {
+    _historyRevision++;
     if (_candles.isEmpty) {
       _derivedCandles = <Candle>[];
       _displayCandles = const <Candle>[];
