@@ -1,10 +1,13 @@
 name: Publish to pub.dev
 
-# Triggered on v* tags using GitHub OIDC automated publishing on pub.dev.
+# Uses GitHub OIDC automated publishing on pub.dev. Started by tag.yml on the new
+# v* tag, or by pushing such a tag by hand. The pub.dev environment on GitHub can
+# require an approval first.
 on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
 
 jobs:
   publish:
@@ -12,3 +15,5 @@ jobs:
       id-token: write
 
     uses: dart-lang/setup-dart/.github/workflows/publish.yml@v1
+    with:
+      environment: pub.dev

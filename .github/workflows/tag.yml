@@ -1,24 +1,23 @@
 name: Tag Release
 
-# Reads version from pubspec.yaml on push to main and creates v<version> if missing.
-# Configure a PAT as secrets.RELEASE_TOKEN so pushed tags trigger publish.yml.
+# Reads version from pubspec.yaml on push to main, creates v<version> if missing,
+# and starts publish.yml on it. GitHub does not start workflows for tags pushed
+# with the built-in token, so it is started explicitly.
 on:
   push:
     branches: [main]
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   tag:
     runs-on: ubuntu-latest
-    if: github.event.head_commit && !startsWith(github.event.head_commit.message, 'chore(release):')
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-        with:
-          token: ${{ secrets.RELEASE_TOKEN || github.token }}
 
       - name: Get version from pubspec.yaml
         id: version
@@ -43,3 +42,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag -a "v${{ steps.version.outputs.VERSION }}" -m "Release v${{ steps.version.outputs.VERSION }}"
           git push origin "v${{ steps.version.outputs.VERSION }}"
+
+      - name: Start publishing to pub.dev
+        if: steps.tag_check.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run publish.yml --ref "v${{ steps.version.outputs.VERSION }}"
