@@ -1,5 +1,7 @@
 import 'package:flutter/painting.dart';
 
+import 'study_catalog.dart';
+
 /// Placement target for a technical indicator.
 enum IndicatorPlacement {
   /// Drawn directly over the main price candles using the price Y-axis.
@@ -20,6 +22,7 @@ enum IndicatorType {
   dema('DEMA', 'Double Exponential MA', IndicatorPlacement.overlay),
   tema('TEMA', 'Triple Exponential MA', IndicatorPlacement.overlay),
   hma('HMA', 'Hull Moving Average', IndicatorPlacement.overlay),
+  vwma('VWMA', 'Volume Weighted Moving Average', IndicatorPlacement.overlay),
   vwap('VWAP', 'Volume Weighted Average Price', IndicatorPlacement.overlay),
   bollingerBands('BB', 'Bollinger Bands', IndicatorPlacement.overlay),
   keltnerChannel('KC', 'Keltner Channel', IndicatorPlacement.overlay),
@@ -29,6 +32,35 @@ enum IndicatorType {
   ichimoku('ICHI', 'Ichimoku Cloud', IndicatorPlacement.overlay),
   pivotPoints('PIVOT', 'Pivot Points (CPR)', IndicatorPlacement.overlay),
   autoFib('AFIB', 'Auto Fibonacci Levels', IndicatorPlacement.overlay),
+  alma('ALMA', 'Arnaud Legoux Moving Average', IndicatorPlacement.overlay),
+  dwma('DWMA', 'Double Weighted Moving Average', IndicatorPlacement.overlay),
+  smma('SMMA', 'Smoothed Moving Average', IndicatorPlacement.overlay),
+  lsma('LSMA', 'Least Squares Moving Average', IndicatorPlacement.overlay),
+  zlema('ZLEMA', 'Zero Lag EMA', IndicatorPlacement.overlay),
+  kama('KAMA', 'Kaufman Adaptive Moving Average', IndicatorPlacement.overlay),
+  mcGinley('MD', 'McGinley Dynamic', IndicatorPlacement.overlay),
+  maCross('MA Cross', 'Moving Average Cross', IndicatorPlacement.overlay),
+  maRibbon('Ribbon', 'Moving Average Ribbon', IndicatorPlacement.overlay),
+  guppy('GMMA', 'Guppy Multiple Moving Average', IndicatorPlacement.overlay),
+  alligator('Alligator', 'Williams Alligator', IndicatorPlacement.overlay),
+  envelope('ENV', 'Envelope', IndicatorPlacement.overlay),
+  vwapBands('VWAP Bands', 'VWAP with Bands', IndicatorPlacement.overlay),
+  chandelierExit('CE', 'Chandelier Exit', IndicatorPlacement.overlay),
+  chandeKrollStop('CKS', 'Chande Kroll Stop', IndicatorPlacement.overlay),
+  volatilityStop('VStop', 'Volatility Stop', IndicatorPlacement.overlay),
+  centralPivotRange('CPR', 'Central Pivot Range', IndicatorPlacement.overlay),
+  camarillaPivots('CAM', 'Camarilla Pivot Points', IndicatorPlacement.overlay),
+  fibonacciPivots(
+    'FIB PIVOT',
+    'Fibonacci Pivot Points',
+    IndicatorPlacement.overlay,
+  ),
+  previousDay('PDOHLC', 'Previous Day OHLC', IndicatorPlacement.overlay),
+  previousWeek('PWOHLC', 'Previous Week OHLC', IndicatorPlacement.overlay),
+  openingRange('ORB', 'Opening Range Breakout', IndicatorPlacement.overlay),
+  week52('52W', '52 Week High/Low', IndicatorPlacement.overlay),
+  fractals('Fractals', 'Williams Fractals', IndicatorPlacement.overlay),
+  zigZag('ZigZag', 'Zig Zag', IndicatorPlacement.overlay),
 
   volume('VOL', 'Volume', IndicatorPlacement.subchart),
   rsi('RSI', 'Relative Strength Index', IndicatorPlacement.subchart),
@@ -43,7 +75,72 @@ enum IndicatorType {
   cci('CCI', 'Commodity Channel Index', IndicatorPlacement.subchart),
   mfi('MFI', 'Money Flow Index', IndicatorPlacement.subchart),
   obv('OBV', 'On-Balance Volume', IndicatorPlacement.subchart),
-  cvd('CVD', 'Cumulative Volume Delta', IndicatorPlacement.subchart);
+  cvd('CVD', 'Cumulative Volume Delta', IndicatorPlacement.subchart),
+  williamsR('%R', 'Williams %R', IndicatorPlacement.subchart),
+  stochasticRsi('STOCHRSI', 'Stochastic RSI', IndicatorPlacement.subchart),
+  aroon('AROON', 'Aroon', IndicatorPlacement.subchart),
+  chaikinMoneyFlow('CMF', 'Chaikin Money Flow', IndicatorPlacement.subchart),
+  trix('TRIX', 'TRIX (Triple EMA Momentum)', IndicatorPlacement.subchart),
+  awesomeOscillator('AO', 'Awesome Oscillator', IndicatorPlacement.subchart),
+  rateOfChange('ROC', 'Rate of Change', IndicatorPlacement.subchart),
+  standardDeviation('STDEV', 'Standard Deviation', IndicatorPlacement.subchart),
+  choppiness('CHOP', 'Choppiness Index', IndicatorPlacement.subchart),
+  accumulationDistribution(
+    'A/D',
+    'Accumulation/Distribution',
+    IndicatorPlacement.subchart,
+  ),
+  advanceDecline(
+    'ADR',
+    'Advance/Decline Ratio (Bars)',
+    IndicatorPlacement.subchart,
+  ),
+  balanceOfPower('BOP', 'Balance of Power', IndicatorPlacement.subchart),
+  chaikinOscillator('CHO', 'Chaikin Oscillator', IndicatorPlacement.subchart),
+  chandeMomentum(
+    'CMO',
+    'Chande Momentum Oscillator',
+    IndicatorPlacement.subchart,
+  ),
+  connorsRsi('CRSI', 'Connors RSI', IndicatorPlacement.subchart),
+  coppockCurve('Coppock', 'Coppock Curve', IndicatorPlacement.subchart),
+  detrendedPrice(
+    'DPO',
+    'Detrended Price Oscillator',
+    IndicatorPlacement.subchart,
+  ),
+  elderForce('EFI', 'Elder Force Index', IndicatorPlacement.subchart),
+  fisherTransform('Fisher', 'Fisher Transform', IndicatorPlacement.subchart),
+  historicalVolatility(
+    'HV',
+    'Historical Volatility',
+    IndicatorPlacement.subchart,
+  ),
+  massIndex('Mass', 'Mass Index', IndicatorPlacement.subchart),
+  momentum('MOM', 'Momentum', IndicatorPlacement.subchart),
+  netVolume('NetVol', 'Net Volume', IndicatorPlacement.subchart),
+  negativeVolume('NVI', 'Negative Volume Index', IndicatorPlacement.subchart),
+  volumeOscillator(
+    'PVO',
+    'Percentage Volume Oscillator',
+    IndicatorPlacement.subchart,
+  ),
+  priceVolumeTrend('PVT', 'Price Volume Trend', IndicatorPlacement.subchart),
+  rankCorrelation('RCI', 'Rank Correlation Index', IndicatorPlacement.subchart),
+  relativeVigor('RVGI', 'Relative Vigor Index', IndicatorPlacement.subchart),
+  relativeVolatility(
+    'RVI',
+    'Relative Volatility Index',
+    IndicatorPlacement.subchart,
+  ),
+  smiErgodic('SMI', 'SMI Ergodic Indicator', IndicatorPlacement.subchart),
+  squeezeMomentum('SQZ', 'Squeeze Momentum', IndicatorPlacement.subchart),
+  trendStrength('TSX', 'Trend Strength Index', IndicatorPlacement.subchart),
+  trueStrength('TSI', 'True Strength Index', IndicatorPlacement.subchart),
+  ultimateOscillator('UO', 'Ultimate Oscillator', IndicatorPlacement.subchart),
+  vortex('VI', 'Vortex Indicator', IndicatorPlacement.subchart),
+  waveTrend('WT', 'WaveTrend', IndicatorPlacement.subchart),
+  zScore('Z', 'Z-Score', IndicatorPlacement.subchart);
 
   const IndicatorType(this.shortName, this.displayName, this.defaultPlacement);
 
@@ -240,7 +337,8 @@ class IndicatorInstanceConfig {
       IndicatorType.wma ||
       IndicatorType.dema ||
       IndicatorType.tema ||
-      IndicatorType.hma => IndicatorInstanceConfig(
+      IndicatorType.hma ||
+      IndicatorType.vwma => IndicatorInstanceConfig(
         id: id,
         type: type,
         params: const <String, num>{'period': 20},
@@ -364,7 +462,9 @@ class IndicatorInstanceConfig {
       ),
       IndicatorType.atr ||
       IndicatorType.cci ||
-      IndicatorType.mfi => IndicatorInstanceConfig(
+      IndicatorType.mfi ||
+      IndicatorType.williamsR ||
+      IndicatorType.choppiness => IndicatorInstanceConfig(
         id: id,
         type: type,
         params: const <String, num>{'period': 14},
@@ -374,6 +474,54 @@ class IndicatorInstanceConfig {
         id: id,
         type: type,
         colors: const <Color>[Color(0xFF14B8A6), Color(0xFFEF4444)],
+      ),
+      IndicatorType.stochasticRsi => IndicatorInstanceConfig(
+        id: id,
+        type: type,
+        params: const <String, num>{
+          'period': 14,
+          'stochPeriod': 14,
+          'smoothK': 3,
+          'smoothD': 3,
+        },
+        colors: const <Color>[Color(0xFF38BDF8), Color(0xFFF59E0B)],
+      ),
+      IndicatorType.aroon => IndicatorInstanceConfig(
+        id: id,
+        type: type,
+        params: const <String, num>{'period': 14},
+        colors: const <Color>[Color(0xFF16A34A), Color(0xFFEF4444)],
+      ),
+      IndicatorType.chaikinMoneyFlow ||
+      IndicatorType.standardDeviation => IndicatorInstanceConfig(
+        id: id,
+        type: type,
+        params: const <String, num>{'period': 20},
+        colors: const <Color>[Color(0xFF14B8A6)],
+      ),
+      IndicatorType.trix => IndicatorInstanceConfig(
+        id: id,
+        type: type,
+        params: const <String, num>{'period': 18, 'signal': 9},
+        colors: const <Color>[Color(0xFF38BDF8), Color(0xFFF59E0B)],
+      ),
+      IndicatorType.awesomeOscillator => IndicatorInstanceConfig(
+        id: id,
+        type: type,
+        params: const <String, num>{'fast': 5, 'slow': 34},
+        colors: const <Color>[Color(0xFF16A34A), Color(0xFFEF4444)],
+      ),
+      IndicatorType.rateOfChange => IndicatorInstanceConfig(
+        id: id,
+        type: type,
+        params: const <String, num>{'period': 9},
+        colors: const <Color>[Color(0xFF38BDF8)],
+      ),
+      _ => IndicatorInstanceConfig(
+        id: id,
+        type: type,
+        params: studyCatalog[type]!.params,
+        colors: <Color>[for (final p in studyCatalog[type]!.plots) p.color],
       ),
     };
   }

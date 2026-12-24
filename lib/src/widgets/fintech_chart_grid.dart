@@ -3,7 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import '../controllers/candle_chart_controller.dart';
+import '../controllers/compare_symbol_controller.dart';
 import '../controllers/crosshair_controller.dart';
+import '../controllers/viewport_link.dart';
 import '../drawing/chart_draw_controller.dart';
 import '../drawing/drawing_builder_controller.dart';
 import '../indicators/indicator_controller.dart';
@@ -43,6 +45,10 @@ class ChartGridPaneData {
     this.drawingBuilderController,
     this.tradeOverlayController,
     this.onQuickOrderRequested,
+    this.compareController,
+    this.crossHairController,
+    this.enableTapAndTrade = false,
+    this.onCreateAlertAtPrice,
   });
 
   /// Unique pane ID.
@@ -68,6 +74,18 @@ class ChartGridPaneData {
 
   /// Optional Tap & Trade callback.
   final QuickOrderRequestCallback? onQuickOrderRequested;
+
+  /// Optional comparison overlays.
+  final CompareSymbolController? compareController;
+
+  /// Optional crosshair controller, to read this pane's crosshair.
+  final CrossHairController? crossHairController;
+
+  /// Whether tapping the chart requests an order.
+  final bool enableTapAndTrade;
+
+  /// Optional callback to create an alert at a price.
+  final ValueChanged<double>? onCreateAlertAtPrice;
 }
 
 /// Multi-chart synchronized workspace supporting 1–8 charts (e.g. split/grid
@@ -87,6 +105,7 @@ class FintechMultiChartGrid extends StatefulWidget {
     this.theme,
     this.showMaximizeButton = true,
     this.showInlineOhlc = true,
+    this.showDrawingStepBanner = true,
   });
 
   /// Ordered pane definitions (takes as many panes as fit the [preset] or
@@ -108,7 +127,8 @@ class FintechMultiChartGrid extends StatefulWidget {
   /// Whether crosshair positions synchronize across all panes.
   final bool syncCrosshair;
 
-  /// Whether horizontal zoom & right-edge timestamp synchronize across panes.
+  /// Whether horizontal zoom & right-edge date synchronize across panes. Turning
+  /// this on aligns every pane to the active one.
   final bool syncViewport;
 
   /// Theme applied to all panes and borders.
@@ -120,6 +140,9 @@ class FintechMultiChartGrid extends StatefulWidget {
   /// Whether inline OHLC header is enabled inside each pane.
   final bool showInlineOhlc;
 
+  /// Whether each pane explains the next step while drawing.
+  final bool showDrawingStepBanner;
+
   @override
   State<FintechMultiChartGrid> createState() => _FintechMultiChartGridState();
 }
@@ -128,9 +151,7 @@ class _FintechMultiChartGridState extends State<FintechMultiChartGrid> {
   CrosshairSyncController? _ownedSync;
   String? _localActiveId;
   String? _maximizedPaneId;
-  bool _applyingSync = false;
-  final Map<CandleChartController, VoidCallback> _listeners =
-      <CandleChartController, VoidCallback>{};
+  final ViewportLink _viewportLink = ViewportLink();
 
   CrosshairSyncController? get _effectiveSync => widget.syncCrosshair
       ? (widget.crosshairSyncController ?? _ownedSync)
@@ -145,7 +166,7 @@ class _FintechMultiChartGridState extends State<FintechMultiChartGrid> {
     if (widget.panes.isNotEmpty) {
       _localActiveId = widget.panes.first.id;
     }
-    _attachViewportSyncListeners();
+    _updateViewportLink();
   }
 
   @override
@@ -157,62 +178,27 @@ class _FintechMultiChartGridState extends State<FintechMultiChartGrid> {
       _ownedSync!.dispose();
       _ownedSync = null;
     }
-    _detachViewportSyncListeners();
-    _attachViewportSyncListeners();
+    _updateViewportLink();
   }
 
   @override
   void dispose() {
-    _detachViewportSyncListeners();
+    _viewportLink.dispose();
     _ownedSync?.dispose();
     super.dispose();
   }
 
-  void _attachViewportSyncListeners() {
+  void _updateViewportLink() {
+    final activeId = widget.activePaneId ?? _localActiveId;
+    CandleChartController? source;
     for (final pane in widget.panes) {
-      final ctrl = pane.controller;
-      void listener() => _onPaneViewportChanged(ctrl);
-      _listeners[ctrl] = listener;
-      ctrl.addListener(listener);
+      if (source == null || pane.id == activeId) source = pane.controller;
     }
-  }
-
-  void _detachViewportSyncListeners() {
-    for (final entry in _listeners.entries) {
-      entry.key.removeListener(entry.value);
-    }
-    _listeners.clear();
-  }
-
-  void _onPaneViewportChanged(CandleChartController source) {
-    if (!widget.syncViewport || _applyingSync) return;
-    _applyingSync = true;
-    try {
-      const refRect = Rect.fromLTWH(0, 0, 800, 400);
-      final srcMapper = source.displayCandles.isNotEmpty
-          ? source.createMapper(refRect)
-          : null;
-      final rightTimeMs = srcMapper?.timeByXOffset(refRect.right);
-
-      for (final pane in widget.panes) {
-        final target = pane.controller;
-        if (identical(target, source)) continue;
-        var targetRightIdx = source.rightBarIndex;
-        if (rightTimeMs != null &&
-            target.displayCandles.isNotEmpty &&
-            source.timeframe != target.timeframe) {
-          final dstMapper = target.createMapper(refRect);
-          final mappedX = dstMapper.xOffsetByTime(rightTimeMs);
-          targetRightIdx = dstMapper.viewport.barIndexForX(mappedX);
-        }
-        target.setViewportPosition(
-          rightBarIndex: targetRightIdx,
-          barSpacing: source.barSpacing,
-        );
-      }
-    } finally {
-      _applyingSync = false;
-    }
+    _viewportLink.update(
+      controllers: widget.panes.map((ChartGridPaneData p) => p.controller),
+      enabled: widget.syncViewport,
+      source: source,
+    );
   }
 
   Widget _buildPaneCell(
@@ -223,6 +209,10 @@ class _FintechMultiChartGridState extends State<FintechMultiChartGrid> {
     final isActive = pane.id == activeId;
     final isMax = _maximizedPaneId == pane.id;
 
+    final showMaximize = widget.showMaximizeButton && widget.panes.length > 1;
+    // Ends the text before the maximize button.
+    final ohlcPadding = EdgeInsets.fromLTRB(10, 8, showMaximize ? 42 : 8, 0);
+
     final chart = pane.indicatorController != null
         ? FintechMultiPaneChart(
             controller: pane.controller,
@@ -232,8 +222,14 @@ class _FintechMultiChartGridState extends State<FintechMultiChartGrid> {
             drawingBuilderController: pane.drawingBuilderController,
             tradeOverlayController: pane.tradeOverlayController,
             onQuickOrderRequested: pane.onQuickOrderRequested,
+            compareController: pane.compareController,
+            crossHairController: pane.crossHairController,
+            enableTapAndTrade: pane.enableTapAndTrade,
+            onCreateAlertAtPrice: pane.onCreateAlertAtPrice,
+            showDrawingStepBanner: widget.showDrawingStepBanner,
             theme: effectiveTheme,
             showInlineOhlc: widget.showInlineOhlc,
+            inlineOhlcPadding: ohlcPadding,
             symbolLabel: pane.symbolLabel,
           )
         : FintechCandleChart(
@@ -243,8 +239,14 @@ class _FintechMultiChartGridState extends State<FintechMultiChartGrid> {
             drawingBuilderController: pane.drawingBuilderController,
             tradeOverlayController: pane.tradeOverlayController,
             onQuickOrderRequested: pane.onQuickOrderRequested,
+            compareController: pane.compareController,
+            crossHairController: pane.crossHairController,
+            enableTapAndTrade: pane.enableTapAndTrade,
+            onCreateAlertAtPrice: pane.onCreateAlertAtPrice,
+            showDrawingStepBanner: widget.showDrawingStepBanner,
             theme: effectiveTheme,
             showInlineOhlc: widget.showInlineOhlc,
+            inlineOhlcPadding: ohlcPadding,
             symbolLabel: pane.symbolLabel,
           );
 
@@ -269,7 +271,7 @@ class _FintechMultiChartGridState extends State<FintechMultiChartGrid> {
           fit: StackFit.expand,
           children: <Widget>[
             chart,
-            if (widget.showMaximizeButton && widget.panes.length > 1)
+            if (showMaximize)
               Positioned(
                 top: 6,
                 right: pane.controller.config.yAxisWidth + 6,

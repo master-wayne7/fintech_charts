@@ -5,11 +5,13 @@ import '../controllers/crosshair_controller.dart';
 import '../core/axis_calculator.dart';
 import '../models/candle.dart';
 import '../models/chart_theme.dart';
+import 'live_readout.dart';
 
 /// Lightweight live OHLCV readout strip listening to [chartController] and
 /// [crossHairController] that only rebuilds when the displayed candle or
 /// crosshair-active state actually changes (ignoring pixel-by-pixel hover moves
-/// within the same candle).
+/// within the same candle). Live ticks update it at most 10 times a second;
+/// crosshair moves and new bars show at once.
 class ChartInlineOhlc extends StatefulWidget {
   /// Creates a [ChartInlineOhlc].
   const ChartInlineOhlc({
@@ -44,6 +46,9 @@ class _ChartInlineOhlcState extends State<ChartInlineOhlc> {
   Candle? _displayedCandle;
   Candle? _previousCandle;
   bool _crosshairActive = false;
+  late final LiveReadoutThrottle _throttle = LiveReadoutThrottle(() {
+    if (mounted) setState(_syncSnapshot);
+  });
 
   @override
   void initState() {
@@ -71,6 +76,7 @@ class _ChartInlineOhlcState extends State<ChartInlineOhlc> {
   void dispose() {
     widget.chartController.removeListener(_onSourceChanged);
     widget.crossHairController.removeListener(_onSourceChanged);
+    _throttle.dispose();
     super.dispose();
   }
 
@@ -105,13 +111,10 @@ class _ChartInlineOhlcState extends State<ChartInlineOhlc> {
         nextPrev == _previousCandle) {
       return;
     }
-    if (mounted) {
-      setState(() {
-        _crosshairActive = nextActive;
-        _displayedCandle = nextCandle;
-        _previousCandle = nextPrev;
-      });
-    }
+    // Another bar, whether new or under the crosshair, shows without delay.
+    _throttle.request(
+      immediate: nextCandle?.timestampMs != _displayedCandle?.timestampMs,
+    );
   }
 
   static String _formatVolume(double vol) {

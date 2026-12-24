@@ -341,6 +341,7 @@ class RenderCandleChart extends RenderBaseChart {
           volumeOverlayHeightFraction: cfg.volumeOverlayHeightFraction,
           candlesLength: n,
           firstTimestampMs: candles.first.timestampMs,
+          historyRevision: controller.historyRevision,
           penultimateCandle: candles[histMaxIdx],
         );
         final vScale =
@@ -402,6 +403,7 @@ class RenderCandleChart extends RenderBaseChart {
         scaleAnchorPrice: viewport.scaleAnchorPrice,
         candlesLength: n,
         firstTimestampMs: candles.first.timestampMs,
+        historyRevision: controller.historyRevision,
         penultimateCandle: candles[histMaxIdx],
         visibleOverrideHash: visibleOverrideHash,
       );
@@ -1347,6 +1349,7 @@ class _VolumePictureKey {
     required this.volumeOverlayHeightFraction,
     required this.candlesLength,
     required this.firstTimestampMs,
+    required this.historyRevision,
     required this.penultimateCandle,
   });
 
@@ -1359,6 +1362,7 @@ class _VolumePictureKey {
   final double volumeOverlayHeightFraction;
   final int candlesLength;
   final int firstTimestampMs;
+  final int historyRevision;
   final Candle penultimateCandle;
 
   @override
@@ -1374,6 +1378,7 @@ class _VolumePictureKey {
             other.volumeOverlayHeightFraction == volumeOverlayHeightFraction &&
             other.candlesLength == candlesLength &&
             other.firstTimestampMs == firstTimestampMs &&
+            other.historyRevision == historyRevision &&
             other.penultimateCandle == penultimateCandle);
   }
 
@@ -1388,6 +1393,7 @@ class _VolumePictureKey {
     volumeOverlayHeightFraction,
     candlesLength,
     firstTimestampMs,
+    historyRevision,
     penultimateCandle,
   );
 }
@@ -1407,6 +1413,7 @@ class _HistoryPictureKey {
     required this.scaleAnchorPrice,
     required this.candlesLength,
     required this.firstTimestampMs,
+    required this.historyRevision,
     required this.penultimateCandle,
     required this.visibleOverrideHash,
   });
@@ -1424,6 +1431,7 @@ class _HistoryPictureKey {
   final double? scaleAnchorPrice;
   final int candlesLength;
   final int firstTimestampMs;
+  final int historyRevision;
   final Candle penultimateCandle;
   final int? visibleOverrideHash;
 
@@ -1444,6 +1452,7 @@ class _HistoryPictureKey {
             other.scaleAnchorPrice == scaleAnchorPrice &&
             other.candlesLength == candlesLength &&
             other.firstTimestampMs == firstTimestampMs &&
+            other.historyRevision == historyRevision &&
             other.penultimateCandle == penultimateCandle &&
             other.visibleOverrideHash == visibleOverrideHash);
   }
@@ -1463,6 +1472,7 @@ class _HistoryPictureKey {
     scaleAnchorPrice,
     candlesLength,
     firstTimestampMs,
+    historyRevision,
     penultimateCandle,
     visibleOverrideHash,
   ]);

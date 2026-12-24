@@ -351,7 +351,8 @@ class LongShortMetrics {
   /// Target return percentage relative to [entryPrice].
   final double targetPercent;
 
-  /// Stop loss percentage relative to [entryPrice].
+  /// Stop loss percentage relative to [entryPrice]. Negative when the stop is
+  /// on the profitable side of the entry.
   final double stopPercent;
 
   /// Computes [LongShortMetrics] from entry/target (and optional explicit
@@ -386,7 +387,7 @@ class LongShortMetrics {
     final rewardAmt = isLong ? (target - entryPrice) : (entryPrice - target);
     final riskAmt = isLong ? (entryPrice - stop) : (stop - entryPrice);
     final rr = riskAmt > 1e-9 ? rewardAmt / riskAmt : 0.0;
-    final denom = entryPrice.abs() > 1e-9 ? entryPrice : 1.0;
+    final denom = entryPrice.abs() > 1e-9 ? entryPrice.abs() : 1.0;
 
     return LongShortMetrics(
       isLong: isLong,

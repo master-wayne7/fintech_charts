@@ -72,6 +72,14 @@ class ChartNavigateIntent extends Intent {
   final bool openIndicators;
 }
 
+/// Intent to move the crosshair by [delta] candles, reading the candle aloud
+/// when a screen reader is active.
+class ChartStepCandleIntent extends Intent {
+  const ChartStepCandleIntent(this.delta);
+
+  final int delta;
+}
+
 enum _ToolbarGlyph {
   cursor,
   trendline,
@@ -210,8 +218,6 @@ class _ChartDrawingToolbarState extends State<ChartDrawingToolbar> {
     final listenables = <Listenable>[
       widget.drawController,
       widget.builderController,
-      if (widget.indicatorController != null) widget.indicatorController!,
-      if (widget.tradeOverlayController != null) widget.tradeOverlayController!,
     ];
 
     return ListenableBuilder(
@@ -486,7 +492,8 @@ class ChartDrawingShortcuts extends StatefulWidget {
   /// `Alt+R` reset, and horizontal line drop at crosshair price (`Alt+H`).
   final CandleChartController? chartController;
 
-  /// Optional crosshair controller used by `Alt+H` quick horizontal line drop.
+  /// Optional crosshair controller used by `Alt+H` quick horizontal line drop
+  /// and `Shift+Left/Right` candle stepping.
   final CrossHairController? crossHairController;
 
   /// Optional render geometry callback for accurate zoom focal X and nudging.
@@ -574,6 +581,10 @@ class _ChartDrawingShortcutsState extends State<ChartDrawingShortcuts> {
           dxBars: 0.0,
           dyFraction: -0.01,
         ),
+        SingleActivator(LogicalKeyboardKey.arrowLeft, shift: true):
+            ChartStepCandleIntent(-1),
+        SingleActivator(LogicalKeyboardKey.arrowRight, shift: true):
+            ChartStepCandleIntent(1),
         SingleActivator(LogicalKeyboardKey.arrowLeft, control: true):
             ChartNavigateIntent(dxBars: -12.0, dyFraction: 0.0),
         SingleActivator(LogicalKeyboardKey.arrowRight, control: true):
@@ -595,6 +606,14 @@ class _ChartDrawingShortcutsState extends State<ChartDrawingShortcuts> {
           CancelDrawingIntent: _CancelDrawingAction(
             builderController: widget.builderController,
             drawController: widget.drawController,
+            crossHairController: widget.crossHairController,
+          ),
+          ChartStepCandleIntent: _ChartShortcutAction<ChartStepCandleIntent>(
+            isEnabledCheck: () =>
+                !_isEditingTextFocused && widget.crossHairController != null,
+            onInvoke: (ChartStepCandleIntent intent) {
+              widget.crossHairController?.stepCandle(intent.delta);
+            },
           ),
           DeleteSelectedDrawingIntent:
               _ChartShortcutAction<DeleteSelectedDrawingIntent>(
@@ -772,14 +791,20 @@ class _CancelDrawingAction extends Action<CancelDrawingIntent> {
   _CancelDrawingAction({
     required this.builderController,
     required this.drawController,
+    this.crossHairController,
   });
 
   final ChartDrawingBuilderController builderController;
   final ChartDrawController drawController;
+  final CrossHairController? crossHairController;
+
+  bool get _isStepping => crossHairController?.state.isStepped ?? false;
 
   @override
   bool isEnabled(CancelDrawingIntent intent) =>
-      builderController.isBuilding || drawController.selectedDrawing != null;
+      builderController.isBuilding ||
+      drawController.selectedDrawing != null ||
+      _isStepping;
 
   @override
   Object? invoke(CancelDrawingIntent intent) {
@@ -787,6 +812,8 @@ class _CancelDrawingAction extends Action<CancelDrawingIntent> {
       builderController.cancel();
     } else if (drawController.selectedDrawing != null) {
       drawController.selectDrawing(null);
+    } else if (_isStepping) {
+      crossHairController!.hide();
     }
     return null;
   }
@@ -1363,8 +1390,46 @@ class _TrashFlyoutButtonState extends State<_TrashFlyoutButton> {
   final LayerLink _link = LayerLink();
   final FocusNode _popupFocus = FocusNode();
 
+  int get _indicatorCount => widget.indicatorController?.totalCount ?? 0;
+
+  int get _tradeCount {
+    final trade = widget.tradeOverlayController;
+    return trade == null
+        ? 0
+        : trade.orders.length + trade.alerts.length + trade.positions.length;
+  }
+
+  late (int, int) _counts = (_indicatorCount, _tradeCount);
+
+  @override
+  void initState() {
+    super.initState();
+    widget.indicatorController?.addListener(_onCountsMayChange);
+    widget.tradeOverlayController?.addListener(_onCountsMayChange);
+  }
+
+  @override
+  void didUpdateWidget(_TrashFlyoutButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.indicatorController != widget.indicatorController) {
+      oldWidget.indicatorController?.removeListener(_onCountsMayChange);
+      widget.indicatorController?.addListener(_onCountsMayChange);
+    }
+    if (oldWidget.tradeOverlayController != widget.tradeOverlayController) {
+      oldWidget.tradeOverlayController?.removeListener(_onCountsMayChange);
+      widget.tradeOverlayController?.addListener(_onCountsMayChange);
+    }
+  }
+
+  // Both controllers notify on every live tick, but only the counts are shown.
+  void _onCountsMayChange() {
+    if (mounted && (_indicatorCount, _tradeCount) != _counts) setState(() {});
+  }
+
   @override
   void dispose() {
+    widget.indicatorController?.removeListener(_onCountsMayChange);
+    widget.tradeOverlayController?.removeListener(_onCountsMayChange);
     _popupFocus.dispose();
     super.dispose();
   }
@@ -1407,12 +1472,9 @@ class _TrashFlyoutButtonState extends State<_TrashFlyoutButton> {
     final drawingCount = drawCtrl.length;
     final lockedCount = drawCtrl.lockedDrawingCount;
     final unlockedCount = drawingCount - lockedCount;
-    final indicatorCount = indCtrl?.totalCount ?? 0;
-    final tradeCount = tradeCtrl == null
-        ? 0
-        : (tradeCtrl.orders.length +
-              tradeCtrl.alerts.length +
-              tradeCtrl.positions.length);
+    final indicatorCount = _indicatorCount;
+    final tradeCount = _tradeCount;
+    _counts = (indicatorCount, tradeCount);
     final selected = drawCtrl.selectedDrawing;
     final hasAnyTarget =
         drawingCount > 0 || indicatorCount > 0 || tradeCount > 0;

@@ -1,4 +1,6 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -17,6 +19,7 @@ import '../rendering/render_crosshair.dart';
 import '../utils/canvas_wrapper.dart';
 import '../utils/text_painter_cache.dart';
 import '../widgets/chart_pointer_listener.dart';
+import '../widgets/live_readout.dart';
 
 /// Shared viewport-culled painter for [IndicatorOutput] clouds, levels, lines,
 /// histograms, and dots.
@@ -141,7 +144,26 @@ abstract final class IndicatorSeriesRenderer {
       } else if (!valid && segStart >= 0) {
         final segEnd = i - 1;
         if (segEnd > segStart) {
-          if (band.bearishFillColor == null) {
+          if (band.bearishFillColor == null &&
+              _staysAbove(upper, lower, segStart, segEnd)) {
+            // Ready-made triangles: filling a large path costs far more. The
+            // band's own lines cover the edges, which are not anti-aliased.
+            final points = Float32List((segEnd - segStart + 1) * 4);
+            var k = 0;
+            for (var j = segStart; j <= segEnd; j++) {
+              final x = viewport.xForBarIndex(j.toDouble());
+              points[k++] = x;
+              points[k++] = viewport.yForPrice(upper[j]!);
+              points[k++] = x;
+              points[k++] = viewport.yForPrice(lower[j]!);
+            }
+            final vertices = ui.Vertices.raw(
+              ui.VertexMode.triangleStrip,
+              points,
+            );
+            canvas.drawVertices(vertices, BlendMode.srcOver, bullBandPaint);
+            vertices.dispose();
+          } else if (band.bearishFillColor == null) {
             final path = Path();
             for (var j = segStart; j <= segEnd; j++) {
               final x = viewport.xForBarIndex(j.toDouble());
@@ -194,6 +216,20 @@ abstract final class IndicatorSeriesRenderer {
         segStart = -1;
       }
     }
+  }
+
+  /// Whether [upper] never drops below [lower] between the two bars. Where
+  /// they cross, triangles would overlap and shade twice.
+  static bool _staysAbove(
+    List<double?> upper,
+    List<double?> lower,
+    int first,
+    int last,
+  ) {
+    for (var i = first; i <= last; i++) {
+      if (upper[i]! < lower[i]!) return false;
+    }
+    return true;
   }
 
   static void _paintSeries({
@@ -763,9 +799,14 @@ class _SubChartIndicatorPaneState extends State<SubChartIndicatorPane> {
               cursor: SystemMouseCursors.click,
               onEnter: (_) => setState(() => _hoveringLegend = true),
               onExit: (_) => setState(() => _hoveringLegend = false),
-              child: ListenableBuilder(
+              child: LiveReadoutBuilder(
                 listenable: widget.indicatorController,
-                builder: (BuildContext context, _) {
+                structure: () => <Object?>[
+                  widget.indicatorController
+                      .outputFor(widget.indicatorId)
+                      ?.title,
+                ],
+                builder: (BuildContext context) {
                   final output = widget.indicatorController.outputFor(
                     widget.indicatorId,
                   );

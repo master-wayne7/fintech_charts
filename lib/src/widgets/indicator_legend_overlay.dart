@@ -3,11 +3,15 @@ import 'package:flutter/widgets.dart';
 import '../indicators/indicator_controller.dart';
 import '../indicators/indicator_models.dart';
 import '../models/chart_theme.dart';
+import 'live_readout.dart';
 
 /// Pure-`widgets.dart` interactive legend stack displayed on the main chart,
 /// revealing `[Hide/Show]`, `[Front/Back]` visual order, and `[Remove]` buttons
 /// when hovering an indicator legend pill (compact on-chart legend).
-class IndicatorLegendOverlay extends StatelessWidget {
+///
+/// With two or more overlays, a small button folds the stack into a count so
+/// it does not cover the candles. In a short pane it starts out folded.
+class IndicatorLegendOverlay extends StatefulWidget {
   /// Creates an [IndicatorLegendOverlay].
   const IndicatorLegendOverlay({
     super.key,
@@ -22,18 +26,58 @@ class IndicatorLegendOverlay extends StatelessWidget {
   final FintechChartTheme theme;
 
   @override
+  State<IndicatorLegendOverlay> createState() => _IndicatorLegendOverlayState();
+}
+
+class _IndicatorLegendOverlayState extends State<IndicatorLegendOverlay> {
+  /// The user's choice, or null to go by the height of the pane.
+  bool? _collapsed;
+
+  static const double _rowHeight = 20;
+
+  @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints box) =>
+          _buildLegend(box.maxHeight),
+    );
+  }
+
+  Widget _buildLegend(double paneHeight) {
+    final indicatorController = widget.indicatorController;
+    final theme = widget.theme;
+    return LiveReadoutBuilder(
       listenable: indicatorController,
-      builder: (BuildContext context, _) {
+      structure: () => <Object?>[
+        for (final config in indicatorController.overlayConfigs) ...<Object?>[
+          config,
+          indicatorController.outputFor(config.id)?.title,
+        ],
+        for (final custom in _customOverlays()) ...<Object?>[
+          custom.instanceId,
+          custom.title,
+          custom.series.isEmpty ? null : custom.series.first.color,
+        ],
+      ],
+      builder: (BuildContext context) {
         final configs = indicatorController.overlayConfigs;
-        final customOverlays = indicatorController.overlayOutputs
-            .where((o) => !configs.any((c) => c.id == o.instanceId))
-            .toList(growable: false);
+        final customOverlays = _customOverlays();
 
         if (configs.isEmpty && customOverlays.isEmpty) {
           return const SizedBox.shrink();
         }
+
+        final count = configs.length + customOverlays.length;
+        final collapsed = _collapsed ?? count * _rowHeight > paneHeight * 0.4;
+        final toggle = count < 2
+            ? null
+            : _CollapseButton(
+                count: count,
+                collapsed: collapsed,
+                theme: theme,
+                onTap: () => setState(() => _collapsed = !collapsed),
+              );
+        if (collapsed && toggle != null) return toggle;
 
         return Column(
           mainAxisSize: MainAxisSize.min,
@@ -78,24 +122,120 @@ class IndicatorLegendOverlay extends StatelessWidget {
                 onRemove: () =>
                     indicatorController.removeCustomOutput(custom.instanceId),
               ),
+            ?toggle,
           ],
         );
       },
     );
   }
 
+  List<IndicatorOutput> _customOverlays() {
+    final indicatorController = widget.indicatorController;
+    final configs = indicatorController.overlayConfigs;
+    return indicatorController.overlayOutputs
+        .where((o) => !configs.any((c) => c.id == o.instanceId))
+        .toList(growable: false);
+  }
+
+  /// Value on the latest bar of the first series that has one there. Earlier
+  /// bars don't count: a Supertrend's other side would show an old price.
   static String? _latestReadout(IndicatorOutput? output) {
-    if (output == null || output.series.isEmpty) return null;
+    if (output == null) return null;
     for (final s in output.series) {
-      for (var i = s.values.length - 1; i >= 0; i--) {
-        final v = s.values[i];
-        if (v != null && v.isFinite) {
-          return v.toStringAsFixed(2);
-        }
-      }
+      final v = s.values.isEmpty ? null : s.values.last;
+      if (v != null && v.isFinite) return v.toStringAsFixed(2);
     }
     return null;
   }
+}
+
+/// Folds the legend into a count, and back.
+class _CollapseButton extends StatelessWidget {
+  const _CollapseButton({
+    required this.count,
+    required this.collapsed,
+    required this.theme,
+    required this.onTap,
+  });
+
+  final int count;
+  final bool collapsed;
+  final FintechChartTheme theme;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = theme.axisTextStyle.color ?? const Color(0xFF94A3B8);
+    return Semantics(
+      button: true,
+      label: collapsed ? 'Show $count indicators' : 'Hide indicator names',
+      excludeSemantics: true,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          key: const ValueKey<String>('legend_collapse'),
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+            decoration: BoxDecoration(
+              color: theme.backgroundColor.withValues(alpha: 0.75),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: theme.axisBorderColor),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                if (collapsed) ...<Widget>[
+                  Text(
+                    '$count',
+                    style: theme.axisTextStyle.copyWith(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: theme.surfaceTextColor,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                CustomPaint(
+                  size: const Size(9, 5),
+                  painter: _ChevronPainter(color, down: collapsed),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ChevronPainter extends CustomPainter {
+  const _ChevronPainter(this.color, {required this.down});
+
+  final Color color;
+  final bool down;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final tip = down ? size.height : 0.0;
+    canvas.drawPath(
+      Path()
+        ..moveTo(0, size.height - tip)
+        ..lineTo(size.width / 2, tip)
+        ..lineTo(size.width, size.height - tip),
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ChevronPainter old) =>
+      old.color != color || old.down != down;
 }
 
 class _HoverIndicatorPill extends StatefulWidget {
@@ -153,32 +293,42 @@ class _HoverIndicatorPillState extends State<_HoverIndicatorPill> {
                 : const Color(0x00000000),
           ),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+        // Wraps onto extra lines in narrow split panes instead of overflowing.
+        child: Wrap(
+          spacing: 5,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: <Widget>[
-            Container(
-              width: 7,
-              height: 7,
-              decoration: BoxDecoration(
-                color: widget.visible
-                    ? widget.accentColor
-                    : widget.accentColor.withValues(alpha: 0.35),
-                borderRadius: BorderRadius.circular(4),
-              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    color: widget.visible
+                        ? widget.accentColor
+                        : widget.accentColor.withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(
+                    widget.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: widget.theme.axisTextStyle.copyWith(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: widget.visible
+                          ? textColor
+                          : textColor.withValues(alpha: 0.45),
+                    ),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 5),
-            Text(
-              widget.title,
-              style: widget.theme.axisTextStyle.copyWith(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w600,
-                color: widget.visible
-                    ? textColor
-                    : textColor.withValues(alpha: 0.45),
-              ),
-            ),
-            if (widget.liveValue != null) ...<Widget>[
-              const SizedBox(width: 5),
+            if (widget.liveValue != null)
               Text(
                 widget.liveValue!,
                 style: widget.theme.axisTextStyle.copyWith(
@@ -189,34 +339,32 @@ class _HoverIndicatorPillState extends State<_HoverIndicatorPill> {
                       : widget.accentColor.withValues(alpha: 0.45),
                 ),
               ),
-            ],
-            if (_hovered) ...<Widget>[
-              const SizedBox(width: 6),
-              if (widget.onToggleHide != null) ...<Widget>[
-                _PillIconBtn(
-                  key: ValueKey<String>('legend_hide_${widget.id}'),
-                  label: widget.visible ? 'Hide' : 'Show',
-                  color: textColor,
-                  onTap: widget.onToggleHide!,
-                ),
-                const SizedBox(width: 4),
-              ],
-              if (widget.onBringForward != null) ...<Widget>[
-                _PillIconBtn(
-                  key: ValueKey<String>('legend_front_${widget.id}'),
-                  label: '↑',
-                  color: textColor,
-                  onTap: widget.onBringForward!,
-                ),
-                const SizedBox(width: 4),
-              ],
-              _PillIconBtn(
-                key: ValueKey<String>('legend_remove_${widget.id}'),
-                label: '✕',
-                color: widget.theme.bearishColor,
-                onTap: widget.onRemove,
+            if (_hovered)
+              Wrap(
+                spacing: 4,
+                children: <Widget>[
+                  if (widget.onToggleHide != null)
+                    _PillIconBtn(
+                      key: ValueKey<String>('legend_hide_${widget.id}'),
+                      label: widget.visible ? 'Hide' : 'Show',
+                      color: textColor,
+                      onTap: widget.onToggleHide!,
+                    ),
+                  if (widget.onBringForward != null)
+                    _PillIconBtn(
+                      key: ValueKey<String>('legend_front_${widget.id}'),
+                      label: '↑',
+                      color: textColor,
+                      onTap: widget.onBringForward!,
+                    ),
+                  _PillIconBtn(
+                    key: ValueKey<String>('legend_remove_${widget.id}'),
+                    label: '✕',
+                    color: widget.theme.bearishColor,
+                    onTap: widget.onRemove,
+                  ),
+                ],
               ),
-            ],
           ],
         ),
       ),

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../controllers/candle_chart_controller.dart';
@@ -214,9 +215,24 @@ class _FintechMultiPaneChartState extends State<FintechMultiPaneChart> {
   CrosshairSyncController get _effectiveSync =>
       widget.crosshairSyncController ?? _ownedSync!;
 
+  /// Id and height of each sub-chart, the only controller state built here.
+  late List<(String, double)> _subCharts = _readSubCharts();
+
+  List<(String, double)> _readSubCharts() => <(String, double)>[
+    for (final sub in widget.indicatorController.subChartConfigs)
+      (sub.id, sub.subChartHeight),
+  ];
+
+  // The controller notifies on every live tick. Each child repaints itself, so
+  // rebuilding is only needed when the sub-charts themselves change.
+  void _onIndicatorsChanged() {
+    if (mounted && !listEquals(_readSubCharts(), _subCharts)) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
+    widget.indicatorController.addListener(_onIndicatorsChanged);
     if (widget.crosshairSyncController == null) {
       _ownedSync = CrosshairSyncController();
     }
@@ -225,6 +241,10 @@ class _FintechMultiPaneChartState extends State<FintechMultiPaneChart> {
   @override
   void didUpdateWidget(covariant FintechMultiPaneChart oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.indicatorController != widget.indicatorController) {
+      oldWidget.indicatorController.removeListener(_onIndicatorsChanged);
+      widget.indicatorController.addListener(_onIndicatorsChanged);
+    }
     if (widget.crosshairSyncController == null && _ownedSync == null) {
       _ownedSync = CrosshairSyncController();
     } else if (widget.crosshairSyncController != null && _ownedSync != null) {
@@ -235,6 +255,7 @@ class _FintechMultiPaneChartState extends State<FintechMultiPaneChart> {
 
   @override
   void dispose() {
+    widget.indicatorController.removeListener(_onIndicatorsChanged);
     _ownedSync?.dispose();
     super.dispose();
   }
@@ -243,85 +264,102 @@ class _FintechMultiPaneChartState extends State<FintechMultiPaneChart> {
   Widget build(BuildContext context) {
     final effectiveTheme = widget.theme ?? FintechChartTheme.dark();
 
-    return ListenableBuilder(
-      listenable: widget.indicatorController,
-      builder: (BuildContext context, _) {
-        final subConfigs = widget.indicatorController.subChartConfigs;
+    _subCharts = _readSubCharts();
 
-        return Column(
-          children: <Widget>[
-            Expanded(
-              child: FintechCandleChart(
-                controller: widget.controller,
-                crossHairController: widget.crossHairController,
-                crosshairSyncController: _effectiveSync,
-                drawController: widget.drawController,
-                drawingBuilderController: widget.drawingBuilderController,
-                indicatorController: widget.indicatorController,
-                tradeOverlayController: widget.tradeOverlayController,
-                compareController: widget.compareController,
-                onQuickOrderRequested: widget.onQuickOrderRequested,
-                enableTapAndTrade: widget.enableTapAndTrade,
-                showCrosshair: widget.showCrosshair,
-                showCrosshairQuickOrderButton:
-                    widget.showCrosshairQuickOrderButton,
-                showFloatingNavPill: widget.showFloatingNavPill,
-                showContextMenu: widget.showContextMenu,
-                showIndicatorLegend: widget.showIndicatorLegend,
-                enableGestures: widget.enableGestures,
-                enableWheelZoom: widget.enableWheelZoom,
-                enablePinchZoom: widget.enablePinchZoom,
-                enableAxisDragZoom: widget.enableAxisDragZoom,
-                enableDoubleTapReset: widget.enableDoubleTapReset,
-                twoFingerHoldDuration: widget.twoFingerHoldDuration,
-                theme: effectiveTheme,
-                onRenderDetails: widget.onRenderDetails,
-                showInlineOhlc: widget.showInlineOhlc,
-                showDrawingStepBanner: widget.showDrawingStepBanner,
-                showExecutionDetailsCard: widget.showExecutionDetailsCard,
-                symbolLabel: widget.symbolLabel,
-                onOpenChartSettings: widget.onOpenChartSettings,
-                onOpenIndicators: widget.onOpenIndicators,
-                onCreateAlertAtPrice: widget.onCreateAlertAtPrice,
-                inlineOhlcAlignment: widget.inlineOhlcAlignment,
-                inlineOhlcPadding: widget.inlineOhlcPadding,
-                legendAlignment: widget.legendAlignment,
-                legendPadding: widget.legendPadding,
-                navPillAlignment: widget.navPillAlignment,
-                navPillPadding: widget.navPillPadding,
-                drawingStepBannerAlignment: widget.drawingStepBannerAlignment,
-                drawingStepBannerPadding: widget.drawingStepBannerPadding,
-                executionCardAlignment: widget.executionCardAlignment,
-                executionCardPadding: widget.executionCardPadding,
-                inlineOhlcBuilder: widget.inlineOhlcBuilder,
-                overlayBuilder: widget.overlayBuilder,
-                emptyStateBuilder: widget.emptyStateBuilder,
-                extraContextMenuItems: widget.extraContextMenuItems,
-              ),
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints box) =>
+          _buildPanes(effectiveTheme, _subChartScale(box.maxHeight)),
+    );
+  }
+
+  static const double _resizerHeight = 10;
+
+  /// Smallest share of the height left for the main chart.
+  static const double _minMainShare = 0.45;
+
+  /// Factor that keeps the sub-charts from squeezing out the main chart in a
+  /// short pane, such as half of a phone screen.
+  double _subChartScale(double height) {
+    var wanted = 0.0;
+    for (final (_, height) in _subCharts) {
+      wanted += height + _resizerHeight;
+    }
+    final allowed = height * (1 - _minMainShare);
+    return wanted > allowed ? allowed / wanted : 1;
+  }
+
+  Widget _buildPanes(FintechChartTheme effectiveTheme, double scale) {
+    return Column(
+      children: <Widget>[
+        Expanded(
+          child: FintechCandleChart(
+            controller: widget.controller,
+            crossHairController: widget.crossHairController,
+            crosshairSyncController: _effectiveSync,
+            drawController: widget.drawController,
+            drawingBuilderController: widget.drawingBuilderController,
+            indicatorController: widget.indicatorController,
+            tradeOverlayController: widget.tradeOverlayController,
+            compareController: widget.compareController,
+            onQuickOrderRequested: widget.onQuickOrderRequested,
+            enableTapAndTrade: widget.enableTapAndTrade,
+            showCrosshair: widget.showCrosshair,
+            showCrosshairQuickOrderButton: widget.showCrosshairQuickOrderButton,
+            showFloatingNavPill: widget.showFloatingNavPill,
+            showContextMenu: widget.showContextMenu,
+            showIndicatorLegend: widget.showIndicatorLegend,
+            enableGestures: widget.enableGestures,
+            enableWheelZoom: widget.enableWheelZoom,
+            enablePinchZoom: widget.enablePinchZoom,
+            enableAxisDragZoom: widget.enableAxisDragZoom,
+            enableDoubleTapReset: widget.enableDoubleTapReset,
+            twoFingerHoldDuration: widget.twoFingerHoldDuration,
+            theme: effectiveTheme,
+            onRenderDetails: widget.onRenderDetails,
+            showInlineOhlc: widget.showInlineOhlc,
+            showDrawingStepBanner: widget.showDrawingStepBanner,
+            showExecutionDetailsCard: widget.showExecutionDetailsCard,
+            symbolLabel: widget.symbolLabel,
+            onOpenChartSettings: widget.onOpenChartSettings,
+            onOpenIndicators: widget.onOpenIndicators,
+            onCreateAlertAtPrice: widget.onCreateAlertAtPrice,
+            inlineOhlcAlignment: widget.inlineOhlcAlignment,
+            inlineOhlcPadding: widget.inlineOhlcPadding,
+            legendAlignment: widget.legendAlignment,
+            legendPadding: widget.legendPadding,
+            navPillAlignment: widget.navPillAlignment,
+            navPillPadding: widget.navPillPadding,
+            drawingStepBannerAlignment: widget.drawingStepBannerAlignment,
+            drawingStepBannerPadding: widget.drawingStepBannerPadding,
+            executionCardAlignment: widget.executionCardAlignment,
+            executionCardPadding: widget.executionCardPadding,
+            inlineOhlcBuilder: widget.inlineOhlcBuilder,
+            overlayBuilder: widget.overlayBuilder,
+            emptyStateBuilder: widget.emptyStateBuilder,
+            extraContextMenuItems: widget.extraContextMenuItems,
+          ),
+        ),
+        for (final (id, height) in _subCharts) ...<Widget>[
+          IndicatorResizer(
+            key: ValueKey<String>('resizer_$id'),
+            indicatorController: widget.indicatorController,
+            indicatorId: id,
+            height: _resizerHeight * scale,
+            dividerColor: widget.resizerColor ?? effectiveTheme.axisBorderColor,
+          ),
+          SizedBox(
+            key: ValueKey<String>('subpane_$id'),
+            height: height * scale,
+            child: SubChartIndicatorPane(
+              chartController: widget.controller,
+              indicatorController: widget.indicatorController,
+              indicatorId: id,
+              crosshairSyncController: _effectiveSync,
+              theme: effectiveTheme,
             ),
-            for (final sub in subConfigs) ...<Widget>[
-              IndicatorResizer(
-                key: ValueKey<String>('resizer_${sub.id}'),
-                indicatorController: widget.indicatorController,
-                indicatorId: sub.id,
-                dividerColor:
-                    widget.resizerColor ?? effectiveTheme.axisBorderColor,
-              ),
-              SizedBox(
-                key: ValueKey<String>('subpane_${sub.id}'),
-                height: sub.subChartHeight,
-                child: SubChartIndicatorPane(
-                  chartController: widget.controller,
-                  indicatorController: widget.indicatorController,
-                  indicatorId: sub.id,
-                  crosshairSyncController: _effectiveSync,
-                  theme: effectiveTheme,
-                ),
-              ),
-            ],
-          ],
-        );
-      },
+          ),
+        ],
+      ],
     );
   }
 }

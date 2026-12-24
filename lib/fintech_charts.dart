@@ -34,6 +34,7 @@ export 'src/models/chart_type.dart';
 export 'src/rendering/chart_snapshot_exporter.dart';
 export 'src/rendering/render_base_chart.dart';
 export 'src/rendering/render_candle_chart.dart';
+export 'src/rendering/render_chart_semantics.dart';
 export 'src/rendering/render_crosshair.dart';
 export 'src/rendering/render_drawings.dart';
 export 'src/rendering/render_indicators.dart';

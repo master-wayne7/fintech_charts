@@ -30,6 +30,7 @@ class CrossHairState {
     this.snappedPrice = 0.0,
     this.snappedTimeMs = 0,
     this.isSynced = false,
+    this.isStepped = false,
   });
 
   /// Inactive crosshair state.
@@ -57,7 +58,14 @@ class CrossHairState {
   /// (e.g. hovering a different pane). When synced, sub-panes paint vertical
   /// timestamp alignment without showing a foreign Y-axis price pill.
   final bool isSynced;
+
+  /// Whether this state came from [CrossHairController.stepCandle] (keyboard or
+  /// assistive technology) rather than a pointer.
+  final bool isStepped;
 }
+
+/// Moves the inspected candle by [delta] bars, returning whether it moved.
+typedef CandleStepHandler = bool Function(int delta, {bool announce});
 
 /// Controller for an isolated crosshair layer (`CrossHairRenderObject`).
 ///
@@ -69,6 +77,7 @@ class CrossHairController extends ChangeNotifier with FrameSafeNotifier {
 
   CrossHairTrackingMode _trackingMode;
   CrossHairState _state = CrossHairState.hidden;
+  CandleStepHandler? _stepHandler;
   Rect? _quickOrderButtonRect;
   Rect? _xAxisPillRect;
   Rect? _yAxisPillRect;
@@ -102,6 +111,77 @@ class CrossHairController extends ChangeNotifier with FrameSafeNotifier {
 
   /// Whether the crosshair is currently visible.
   bool get isActive => _state.isActive;
+
+  /// Registers the chart that performs [stepCandle] requests.
+  void attachStepHandler(CandleStepHandler handler) {
+    _stepHandler = handler;
+  }
+
+  /// Unregisters [handler] if it is the active one.
+  void detachStepHandler(CandleStepHandler handler) {
+    if (_stepHandler == handler) _stepHandler = null;
+  }
+
+  /// Moves the crosshair [delta] candles from the inspected candle (or from the
+  /// latest one when inactive), scrolling it into view.
+  ///
+  /// Reads the new candle aloud when [announce] is `true` and a screen reader
+  /// is active. Returns `false` at either end of the series, or when no chart
+  /// is attached.
+  bool stepCandle(int delta, {bool announce = true}) =>
+      _stepHandler?.call(delta, announce: announce) ?? false;
+
+  /// Index in [candles] of the inspected candle, the latest index when the
+  /// crosshair is not on a candle, or `-1` when [candles] is empty.
+  int resolveCandleIndex(List<Candle> candles) {
+    final candle = _state.isActive ? _state.snappedCandle : null;
+    if (candle == null) return candles.length - 1;
+    return indexOfCandle(candles, candle, hint: _state.snappedCandleIndex);
+  }
+
+  /// Finds [candle] by timestamp, trying [hint] first. Falls back to the
+  /// closest earlier candle (indices shift when history is prepended).
+  static int indexOfCandle(
+    List<Candle> candles,
+    Candle candle, {
+    required int hint,
+  }) {
+    final ts = candle.timestampMs;
+    if (hint >= 0 && hint < candles.length && candles[hint].timestampMs == ts) {
+      return hint;
+    }
+    if (candles.isEmpty) return -1;
+    var low = 0;
+    var high = candles.length - 1;
+    while (low < high) {
+      final mid = (low + high + 1) >> 1;
+      if (candles[mid].timestampMs <= ts) {
+        low = mid;
+      } else {
+        high = mid - 1;
+      }
+    }
+    return low;
+  }
+
+  /// Places the crosshair on [candle] at [position] on behalf of [stepCandle].
+  void showSteppedCandle({
+    required int index,
+    required Candle candle,
+    required Offset position,
+  }) {
+    if (_trackingMode == CrossHairTrackingMode.none) return;
+    _state = CrossHairState(
+      isActive: true,
+      position: position,
+      snappedCandleIndex: index,
+      snappedCandle: candle,
+      snappedPrice: candle.close,
+      snappedTimeMs: candle.timestampMs,
+      isStepped: true,
+    );
+    notifyListenersFrameSafe();
+  }
 
   /// Updates [trackingMode]. If set to [CrossHairTrackingMode.none], hides
   /// the active crosshair.

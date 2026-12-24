@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -16,15 +18,18 @@ import '../drawing/drawing_types.dart';
 import '../drawing/magnet_resolver.dart';
 import '../drawing/step_strategy.dart';
 import '../indicators/indicator_controller.dart';
+import '../models/candle.dart';
 import '../models/chart_theme.dart';
 import '../rendering/render_base_chart.dart';
 import '../rendering/render_candle_chart.dart';
+import '../rendering/render_chart_semantics.dart';
 import '../rendering/render_crosshair.dart';
 import '../rendering/render_drawings.dart';
 import '../rendering/render_indicators.dart';
 import '../rendering/render_trade_overlays.dart';
 import '../trading/trade_models.dart';
 import '../trading/trade_overlay_controller.dart';
+import '../utils/chart_semantics_text.dart';
 import 'chart_inline_ohlc.dart';
 import 'chart_pointer_listener.dart';
 import 'drawing_toolbar.dart';
@@ -331,6 +336,7 @@ class _FintechCandleChartState extends State<FintechCandleChart>
   bool _crosshairAxisDragMoved = false;
   bool _twoFingerHoldActive = false;
   bool _touchCrosshairPinned = false;
+  bool _pinnedByStep = false;
 
   DrawingHitResult? _activeDrawingDrag;
   Offset _rawAnchorDragOffset = Offset.zero;
@@ -346,6 +352,8 @@ class _FintechCandleChartState extends State<FintechCandleChart>
   );
   final ValueNotifier<bool> _hoveringNotifier = ValueNotifier<bool>(false);
   late final ValueNotifier<bool> _isEmptyNotifier;
+  CandleChartConfig? _builtConfig;
+  MarketHours? _builtMarketHours;
   final Set<int> _activePointers = <int>{};
   Offset? _contextMenuPos;
   Offset? _crosshairActionPos;
@@ -397,6 +405,7 @@ class _FintechCandleChartState extends State<FintechCandleChart>
       _ownedCrossHair = CrossHairController();
     }
     _crossHair.addListener(_onLocalCrossHairChanged);
+    _crossHair.attachStepHandler(_stepCandle);
     widget.crosshairSyncController?.addListener(_onSyncCrossHairChanged);
     widget.controller.addListener(_onChartControllerTick);
     widget.drawingBuilderController?.addListener(_onBuilderModeChanged);
@@ -429,6 +438,7 @@ class _FintechCandleChartState extends State<FintechCandleChart>
     if (!identical(oldWidget.crossHairController, widget.crossHairController)) {
       final prev = oldWidget.crossHairController ?? _ownedCrossHair;
       prev?.removeListener(_onLocalCrossHairChanged);
+      prev?.detachStepHandler(_stepCandle);
       if (widget.crossHairController == null && _ownedCrossHair == null) {
         _ownedCrossHair = CrossHairController();
       } else if (widget.crossHairController != null &&
@@ -437,6 +447,7 @@ class _FintechCandleChartState extends State<FintechCandleChart>
         _ownedCrossHair = null;
       }
       _crossHair.addListener(_onLocalCrossHairChanged);
+      _crossHair.attachStepHandler(_stepCandle);
     }
 
     if (!identical(
@@ -461,6 +472,7 @@ class _FintechCandleChartState extends State<FintechCandleChart>
     widget.drawingBuilderController?.removeListener(_onBuilderModeChanged);
     widget.crosshairSyncController?.removeListener(_onSyncCrossHairChanged);
     _crossHair.removeListener(_onLocalCrossHairChanged);
+    _crossHair.detachStepHandler(_stepCandle);
     _ownedCrossHair?.dispose();
     _axisDragZoom.dispose();
     super.dispose();
@@ -496,6 +508,12 @@ class _FintechCandleChartState extends State<FintechCandleChart>
     if (_isEmptyNotifier.value != nextEmpty) {
       _isEmptyNotifier.value = nextEmpty;
     }
+    // Axis sizes and price formatting are read while building.
+    if (mounted &&
+        (!identical(widget.controller.config, _builtConfig) ||
+            !identical(widget.controller.marketHours, _builtMarketHours))) {
+      setState(() {});
+    }
     final tradeCtrl = widget.tradeOverlayController;
     if (tradeCtrl == null) return;
     final close = widget.controller.latestCandle?.close;
@@ -506,11 +524,95 @@ class _FintechCandleChartState extends State<FintechCandleChart>
     tradeCtrl.applyLivePriceTick(close);
   }
 
+  bool _stepCandle(int delta, {bool announce = true}) {
+    final rd = _latestDetails;
+    final controller = widget.controller;
+    final candles = controller.displayCandles;
+    if (!widget.enableGestures ||
+        rd == null ||
+        candles.isEmpty ||
+        _crossHair.trackingMode == CrossHairTrackingMode.none) {
+      return false;
+    }
+    final current = _crossHair.resolveCandleIndex(candles);
+    final index = (current + delta).clamp(0, candles.length - 1);
+    if (index == current) return false;
+    final candle = candles[index];
+
+    _axisDragZoom.cancelMomentumScroll();
+    final plotRect = rd.plotRect;
+    final margin = math.min(controller.barSpacing * 2, plotRect.width / 4);
+    final x = controller.buildViewport(plotRect).xForBarIndex(index.toDouble());
+    if (x < plotRect.left + margin) {
+      controller.scrollByPixels(
+        plotRect.left + margin - x,
+        plotWidth: plotRect.width,
+      );
+    } else if (x > plotRect.right - margin) {
+      controller.scrollByPixels(
+        plotRect.right - margin - x,
+        plotWidth: plotRect.width,
+      );
+    }
+
+    final viewport = controller.buildViewport(plotRect);
+    _crossHair.showSteppedCandle(
+      index: index,
+      candle: candle,
+      position: Offset(
+        viewport
+            .xForBarIndex(index.toDouble())
+            .clamp(plotRect.left, plotRect.right),
+        viewport.yForPrice(candle.close).clamp(plotRect.top, plotRect.bottom),
+      ),
+    );
+    if (announce) _announceCandle(candle);
+    return true;
+  }
+
+  void _announceCandle(Candle candle) {
+    final view = View.maybeOf(context);
+    if (view == null ||
+        !SemanticsBinding.instance.semanticsEnabled ||
+        !view.platformDispatcher.accessibilityFeatures.supportsAnnounce) {
+      return;
+    }
+    unawaited(
+      SemanticsService.sendAnnouncement(
+        view,
+        ChartSemanticsText.candle(widget.controller, candle),
+        Directionality.maybeOf(context) ?? TextDirection.ltr,
+      ),
+    );
+  }
+
+  void _returnToLatestCandle() {
+    _crossHair.hide();
+    widget.controller.scrollToLatest();
+  }
+
+  /// Holds the viewport still while a candle is being inspected by stepping,
+  /// like a long-press pinned crosshair.
+  void _syncStepPin(CrossHairState state) {
+    if (state.isStepped) {
+      _pinnedByStep = true;
+      _touchCrosshairPinned = true;
+      _syncUserInteracting();
+    } else if (_pinnedByStep) {
+      _pinnedByStep = false;
+      if (!state.isActive || state.isSynced) {
+        _touchCrosshairPinned = false;
+        _syncUserInteracting();
+      }
+    }
+  }
+
   void _onLocalCrossHairChanged() {
+    final st = _crossHair.state;
+    _syncStepPin(st);
     final sync = widget.crosshairSyncController;
     if (sync == null || _applyingExternalSync) return;
 
-    final st = _crossHair.state;
     if (st.isActive) {
       sync.publish(
         owner: _syncOwner,
@@ -712,6 +814,8 @@ class _FintechCandleChartState extends State<FintechCandleChart>
 
   @override
   Widget build(BuildContext context) {
+    _builtConfig = widget.controller.config;
+    _builtMarketHours = widget.controller.marketHours;
     final effectiveTheme = widget.theme ?? FintechChartTheme.dark();
     final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1.0;
 
@@ -719,13 +823,22 @@ class _FintechCandleChartState extends State<FintechCandleChart>
       fit: StackFit.expand,
       children: <Widget>[
         RepaintBoundary(
-          child: _CandleChartLeaf(
-            key: _renderKey,
+          child: ChartSemantics(
             controller: widget.controller,
-            theme: effectiveTheme,
-            devicePixelRatio: dpr,
-            compareController: widget.compareController,
-            onRenderDetails: widget.onRenderDetails,
+            crossHairController: _crossHair,
+            symbolLabel: widget.symbolLabel,
+            onStep: widget.enableGestures
+                ? (int delta) => _stepCandle(delta, announce: false)
+                : null,
+            onReturnToLatest: _returnToLatestCandle,
+            child: _CandleChartLeaf(
+              key: _renderKey,
+              controller: widget.controller,
+              theme: effectiveTheme,
+              devicePixelRatio: dpr,
+              compareController: widget.compareController,
+              onRenderDetails: widget.onRenderDetails,
+            ),
           ),
         ),
         if (widget.indicatorController != null)
@@ -744,6 +857,7 @@ class _FintechCandleChartState extends State<FintechCandleChart>
               tradeController: widget.tradeOverlayController!,
               theme: effectiveTheme,
               devicePixelRatio: dpr,
+              interactive: widget.enableGestures,
               detailsProvider: () => _latestDetails,
             ),
           ),
@@ -789,22 +903,29 @@ class _FintechCandleChartState extends State<FintechCandleChart>
                 padding: widget.inlineOhlcPadding,
                 child: Align(
                   alignment: widget.inlineOhlcAlignment,
-                  child: RepaintBoundary(
-                    child: widget.inlineOhlcBuilder != null
-                        ? widget.inlineOhlcBuilder!(
-                            context,
-                            widget.controller,
-                            _crossHair,
-                            effectiveTheme,
-                          )
-                        : ChartInlineOhlc(
-                            chartController: widget.controller,
-                            crossHairController: _crossHair,
-                            theme: effectiveTheme,
-                            symbolLabel: widget.symbolLabel,
-                            decimalPlaces:
-                                widget.controller.config.decimalPlaces,
-                          ),
+                  child: Semantics(
+                    container: true,
+                    child: RepaintBoundary(
+                      child: widget.inlineOhlcBuilder != null
+                          ? ListenableBuilder(
+                              listenable: widget.controller,
+                              builder: (BuildContext context, _) =>
+                                  widget.inlineOhlcBuilder!(
+                                    context,
+                                    widget.controller,
+                                    _crossHair,
+                                    effectiveTheme,
+                                  ),
+                            )
+                          : ChartInlineOhlc(
+                              chartController: widget.controller,
+                              crossHairController: _crossHair,
+                              theme: effectiveTheme,
+                              symbolLabel: widget.symbolLabel,
+                              decimalPlaces:
+                                  widget.controller.config.decimalPlaces,
+                            ),
+                    ),
                   ),
                 ),
               ),
@@ -860,6 +981,10 @@ class _FintechCandleChartState extends State<FintechCandleChart>
             },
         child: RawGestureDetector(
           behavior: HitTestBehavior.opaque,
+          // A synthesized semantic tap lands at the chart center, where Tap &
+          // Trade would request an order the user never aimed. ChartSemantics
+          // and TradeOverlaysLayer expose explicit actions instead.
+          excludeFromSemantics: true,
           gestures: <Type, GestureRecognizerFactory>{
             LongPressGestureRecognizer:
                 GestureRecognizerFactoryWithHandlers<
@@ -1518,15 +1643,19 @@ class _FintechCandleChartState extends State<FintechCandleChart>
                   top: 0,
                   right: yAxisW,
                   bottom: xAxisH,
-                  child: widget.overlayBuilder!(
-                    context,
-                    FintechChartOverlayContext(
-                      controller: widget.controller,
-                      crossHairController: _crossHair,
-                      theme: effectiveTheme,
-                      renderDetails: _latestDetails,
-                      size: Size(plotW, plotH),
-                    ),
+                  child: ListenableBuilder(
+                    listenable: widget.controller,
+                    builder: (BuildContext context, _) =>
+                        widget.overlayBuilder!(
+                          context,
+                          FintechChartOverlayContext(
+                            controller: widget.controller,
+                            crossHairController: _crossHair,
+                            theme: effectiveTheme,
+                            renderDetails: _latestDetails,
+                            size: Size(plotW, plotH),
+                          ),
+                        ),
                   ),
                 ),
               if (hasNavPill)
@@ -1877,61 +2006,65 @@ class _FloatingNavPill extends StatelessWidget {
         final visible = hoveringNotifier.value || modified;
         if (!visible) return const SizedBox.shrink();
 
-        return Container(
-          key: const ValueKey<String>('floating_nav_pill'),
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-          decoration: BoxDecoration(
-            color: backgroundColor.withValues(alpha: 0.92),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: borderColor),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              _NavBtn(
-                key: const ValueKey<String>('nav_zoom_out'),
-                label: '−',
-                color: foregroundColor,
-                onTap: () => controller.zoomX(
-                  0.8,
-                  plotRect: Rect.fromLTWH(0, 0, plotWidth, 300),
-                ),
-              ),
-              _NavBtn(
-                key: const ValueKey<String>('nav_zoom_in'),
-                label: '+',
-                color: foregroundColor,
-                onTap: () => controller.zoomX(
-                  1.25,
-                  plotRect: Rect.fromLTWH(0, 0, plotWidth, 300),
-                ),
-              ),
-              _NavBtn(
-                key: const ValueKey<String>('nav_scroll_left'),
-                label: '<',
-                color: foregroundColor,
-                onTap: () => controller.scrollByPixels(
-                  controller.barSpacing * 5,
-                  plotWidth: plotWidth,
-                ),
-              ),
-              _NavBtn(
-                key: const ValueKey<String>('nav_scroll_right'),
-                label: '>',
-                color: foregroundColor,
-                onTap: () => controller.scrollByPixels(
-                  -controller.barSpacing * 5,
-                  plotWidth: plotWidth,
-                ),
-              ),
-              if (modified)
+        // Shrinks to fit panes narrower than its buttons.
+        return FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Container(
+            key: const ValueKey<String>('floating_nav_pill'),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+            decoration: BoxDecoration(
+              color: backgroundColor.withValues(alpha: 0.92),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: borderColor),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
                 _NavBtn(
-                  key: const ValueKey<String>('nav_reset'),
-                  label: '↺',
-                  color: accentColor,
-                  onTap: controller.resetView,
+                  key: const ValueKey<String>('nav_zoom_out'),
+                  label: '−',
+                  color: foregroundColor,
+                  onTap: () => controller.zoomX(
+                    0.8,
+                    plotRect: Rect.fromLTWH(0, 0, plotWidth, 300),
+                  ),
                 ),
-            ],
+                _NavBtn(
+                  key: const ValueKey<String>('nav_zoom_in'),
+                  label: '+',
+                  color: foregroundColor,
+                  onTap: () => controller.zoomX(
+                    1.25,
+                    plotRect: Rect.fromLTWH(0, 0, plotWidth, 300),
+                  ),
+                ),
+                _NavBtn(
+                  key: const ValueKey<String>('nav_scroll_left'),
+                  label: '<',
+                  color: foregroundColor,
+                  onTap: () => controller.scrollByPixels(
+                    controller.barSpacing * 5,
+                    plotWidth: plotWidth,
+                  ),
+                ),
+                _NavBtn(
+                  key: const ValueKey<String>('nav_scroll_right'),
+                  label: '>',
+                  color: foregroundColor,
+                  onTap: () => controller.scrollByPixels(
+                    -controller.barSpacing * 5,
+                    plotWidth: plotWidth,
+                  ),
+                ),
+                if (modified)
+                  _NavBtn(
+                    key: const ValueKey<String>('nav_reset'),
+                    label: '↺',
+                    color: accentColor,
+                    onTap: controller.resetView,
+                  ),
+              ],
+            ),
           ),
         );
       },
