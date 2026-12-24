@@ -1,4 +1,12 @@
-## Unreleased
+## 2.0.0 - 88 Indicators, Script Upgrades & Accessibility
+
+**Upgrading from 1.0.0**
+
+- Code that switches over every `IndicatorType` needs cases for the 63 new values, and code that switches over `ScriptStmt` needs a case for `ScriptTupleAssignStmt`.
+- Custom scripts can give different results: indented `if` / `else` bodies are now fully conditional, and `var` variables keep their value from bar to bar. Uneven indentation, and two statements on one line without a `;`, are now errors.
+- Pivot Points now use the previous day only, so their levels change.
+
+**All changes**
 
 - **Screen reader support**: the candle series is now an adjustable semantics node with a summary label and per-candle stepping, and orders (with a Cancel button), positions, and price alerts are exposed as individual nodes.
 - **Keyboard candle stepping**: `Shift+ArrowLeft` / `Shift+ArrowRight` in `ChartDrawingShortcuts`, plus `CrossHairController.stepCandle`.
