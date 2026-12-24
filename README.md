@@ -62,7 +62,7 @@ Add `fintech_charts` to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  fintech_charts: ^1.0.0
+  fintech_charts: ^2.0.0
 ```
 
 Import the package:
